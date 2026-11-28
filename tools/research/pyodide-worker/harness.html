@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Teldra #161 Pyodide IfcOpenShell worker spike</title>
+<script type="module">
+  // Test harness only. Exposes a promise-based client around the module worker.
+  let seq = 0;
+  window.spike = {
+    start(init = {}) {
+      const worker = new Worker("./worker.mjs", { type: "module" });
+      const pending = new Map();
+      worker.onmessage = (e) => { const p = pending.get(e.data.id); pending.delete(e.data.id); e.data.type === "error" ? p.reject(Object.assign(new Error(e.data.message), { code: e.data.code })) : p.resolve(e.data); };
+      worker.onerror = (e) => { for (const p of pending.values()) p.reject(new Error(e.message)); };
+      const call = (msg, transfer = []) => new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject }); worker.postMessage({ ...msg, id }, transfer); });
+      return { init: () => call({ type: "init", ...init }), edit: (bytes, edits) => { const copy = bytes.slice(); return call({ type: "edit", bytes: copy.buffer, edits }, [copy.buffer]); }, terminate: () => worker.terminate() };
+    },
+  };
+  window.spikeReady = true;
+</script>

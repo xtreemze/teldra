@@ -1,0 +1,117 @@
+{
+  "schemaVersion": "0.1.0",
+  "producer": "ifcopenshell 0.9.0 (native CPython)",
+  "inputSha256": "12ac5eb755dee606db0397d65b9807e086ba883ac0ffe88973a408aa9028a09b",
+  "editsSha256": "f72d5dee04f84cc7f2d0ddf3da19e26d00d7252648d605ef35eb39e2ad2da28e",
+  "outputSha256": "91c1f8d27f2152a8da099511b4c9476f364523df4fb1445f6cb5ee69fa146d1e",
+  "outputBytes": 17034,
+  "evidence": {
+    "ifcopenshell": "0.9.0",
+    "before": {
+      "1G3q5a3qrLx9E$4vW3RhiT": {
+        "volume": 0.79575,
+        "bbox": [
+          0.0,
+          0.0,
+          0.0,
+          5.0,
+          0.075,
+          2.5
+        ]
+      },
+      "3fKtdOSSbHj8Eku_ezDpte": {
+        "volume": 0.75,
+        "bbox": [
+          5.0,
+          -4.0,
+          0.0,
+          5.075,
+          0.0,
+          2.5
+        ]
+      },
+      "0UvRJz38fTBRsJt0WI2Y4_": {
+        "volume": 0.9375,
+        "bbox": [
+          0.0,
+          -4.075,
+          0.0,
+          5.0,
+          -4.0,
+          2.5
+        ]
+      },
+      "23V$SZvT1GEwY89MqjdR2N": {
+        "volume": 0.75,
+        "bbox": [
+          -0.075,
+          -4.0,
+          0.0,
+          0.0,
+          0.0,
+          2.5
+        ]
+      }
+    },
+    "after": {
+      "1G3q5a3qrLx9E$4vW3RhiT": {
+        "volume": 0.99731,
+        "bbox": [
+          -0.075,
+          0.0,
+          0.0,
+          6.075,
+          0.075,
+          2.5
+        ]
+      },
+      "3fKtdOSSbHj8Eku_ezDpte": {
+        "volume": 0.76406,
+        "bbox": [
+          6.0,
+          -4.075,
+          0.0,
+          6.075,
+          0.075,
+          2.5
+        ]
+      },
+      "0UvRJz38fTBRsJt0WI2Y4_": {
+        "volume": 1.13906,
+        "bbox": [
+          -0.075,
+          -4.075,
+          0.0,
+          6.075,
+          -4.0,
+          2.5
+        ]
+      },
+      "23V$SZvT1GEwY89MqjdR2N": {
+        "volume": 0.76406,
+        "bbox": [
+          -0.075,
+          -4.075,
+          0.0,
+          0.0,
+          0.075,
+          2.5
+        ]
+      }
+    },
+    "relationsBefore": {
+      "voids": 1,
+      "fills": 1,
+      "paths": 4,
+      "globalIdCount": 48,
+      "globalIdSha256": "0778e3f39c0dabf922ac05526ae28d34bd274cc3d06c8d41a81f617e6270f9a7"
+    },
+    "relationsAfter": {
+      "voids": 1,
+      "fills": 1,
+      "paths": 4,
+      "globalIdCount": 48,
+      "globalIdSha256": "0778e3f39c0dabf922ac05526ae28d34bd274cc3d06c8d41a81f617e6270f9a7"
+    }
+  }
+}

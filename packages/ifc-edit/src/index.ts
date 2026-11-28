@@ -489,3 +489,4 @@ export function removeFurniture(api: IfcAPI, bytes: Uint8Array, guid: string): U
     return api.SaveModel(id);
   });
 }
+export * from "./topology-engine.js";
