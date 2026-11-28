@@ -14,7 +14,7 @@ import {
   type CommandHistoryStatus,
   type DevicePlacement,
 } from "@teldra/application";
-import type { TwinProject } from "@teldra/domain";
+import type { SitePlacement, TwinProject } from "@teldra/domain";
 import type { ProjectPersistenceSession, ScenePlacementOverride, SceneProvenance } from "@teldra/project-format";
 import type { SceneMeshSink } from "@teldra/projection";
 import type { TeldraSceneManifest } from "@teldra/scene-manifest";
@@ -118,6 +118,12 @@ export class StudioProjectController {
 
   placeDevice(deviceId: string, placement: DevicePlacement, correlationId?: string): void {
     this.#editor.placeDevice(deviceId, placement, correlationId);
+    this.#record("twin");
+  }
+
+  /** Place or clear the building georeference through the twin command history (shared undo/redo, save and reopen). */
+  placeBuildingSite(placement: SitePlacement | null, correlationId?: string): void {
+    this.#editor.placeBuildingSite(placement, correlationId);
     this.#record("twin");
   }
 

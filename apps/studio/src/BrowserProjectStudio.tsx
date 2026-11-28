@@ -6,9 +6,11 @@ import {
 } from "./BrowserTeldraProject";
 import { ProjectDeviceEditor } from "./ProjectDeviceEditor";
 import { openLaunchedProject } from "./PortableProject";
+import { createLatestOpen } from "./LatestOpen";
 import { PwaControls } from "./PwaControls";
 import { StudioIcon } from "./StudioIcon";
 import { StudioSelectionWorkspace } from "./StudioSelectionWorkspace";
+import { StudioSiteDialog } from "./StudioSiteDialog";
 import { registerBimWebMcpReadTools } from "./bim-webmcp";
 import type { TwinViewportHandle } from "./TwinViewport";
 import "./BrowserProjectStudio.css";
@@ -16,8 +18,10 @@ import "./BrowserProjectStudio.css";
 export interface BrowserProjectStudioProps {
   readonly autoOpenDemo?: boolean;
   readonly downloadProgress?: string;
+  /** Two-phase picker: resolves once the user has chosen (rejects on cancel); the returned opener loads it. */
+  readonly chooseProject?: () => Promise<() => Promise<BrowserStudioProject>>;
   readonly openProject?: () => Promise<BrowserStudioProject>;
-  readonly openDemoProject?: () => Promise<BrowserStudioProject>;
+  readonly openDemoProject?: (signal?: AbortSignal) => Promise<BrowserStudioProject>;
   readonly fileAccessSupported?: boolean;
   readonly launchedFile?: FileSystemFileHandle | null;
   readonly onLaunchHandled?: () => void;
@@ -28,6 +32,8 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
   const [project, setProject] = createSignal<BrowserStudioProject | null>(null);
   const [opening, setOpening] = createSignal(false);
   const [error, setError] = createSignal("");
+  const [siteOpen, setSiteOpen] = createSignal(false);
+  const [siteVersion, setSiteVersion] = createSignal(0);
   const [agentReadEnabled, setAgentReadEnabled] = createSignal(false);
   const [agentReadError, setAgentReadError] = createSignal("");
   const supportsWebMcp = () => "modelContext" in document;
@@ -58,25 +64,34 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
 
   const supported = () =>
     props.fileAccessSupported ??
-    (props.openProject !== undefined || supportsBrowserTeldraFileAccess());
+    (props.openProject !== undefined || props.chooseProject !== undefined || supportsBrowserTeldraFileAccess());
+
+  // Every open (auto demo, picker, launched file) is a request in one latest-wins gate: a newer request aborts the
+  // older one, and an older one that still completes is closed and discarded rather than replacing the user's choice.
+  const latestOpen = createLatestOpen<BrowserStudioProject>(stale => stale.close(), setOpening);
 
   const open = async (demo = false, launchedFile?: FileSystemFileHandle) => {
-    setOpening(true);const TT=performance.now();console.log("[tt] open start");
     setError("");
-
     try {
-      const next = launchedFile !== undefined
+      const finish = (next: BrowserStudioProject) => {
+        next.controller.selectCanonicalId(next.controller.twin.devices[0]?.id ?? null);
+        return next;
+      };
+      // Choosing a file (picker) happens outside the gate, so cancelling it never disturbs an in-flight open.
+      const outcome = launchedFile === undefined && !demo && props.chooseProject !== undefined
+        ? await latestOpen.startAfterChoice(props.chooseProject, async opener => finish(await opener()))
+        : await latestOpen.start(async signal => finish(
+          launchedFile !== undefined
           ? await openLaunchedProject(launchedFile)
           : demo && props.openDemoProject !== undefined
-          ? await props.openDemoProject()
+          ? await props.openDemoProject(signal)
           : props.openProject === undefined
           ? await openBrowserTeldraProjectWithPicker(
               `studio:${crypto.randomUUID()}`,
             )
-          : await props.openProject();
-
-      console.log("[tt] project opened",performance.now()-TT);const firstDevice = next.controller.twin.devices[0];
-      next.controller.selectCanonicalId(firstDevice?.id ?? null);
+          : await props.openProject()));
+      if (outcome.status === "superseded") return;
+      const next = outcome.value;
       const current = project();
       if (current?.controller.dirty && !window.confirm("This project has unsaved changes. Open another project and discard them?")) {
         await next.close();
@@ -88,8 +103,6 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
       if (!(cause instanceof DOMException && cause.name === "AbortError")) {
         setError(cause instanceof Error ? cause.message : String(cause));
       }
-    } finally {
-      setOpening(false);
     }
   };
 
@@ -134,6 +147,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
   });
   onCleanup(() => {
     window.removeEventListener("beforeunload", protectUnsavedChanges);
+    latestOpen.cancelAll();
     const current = project();
     if (current !== null) {
       void current.close();
@@ -153,11 +167,17 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
         </div>
         <div class="teldra-browser-studio__masthead-actions">
         <PwaControls hasUnsavedChanges={() => project()?.controller.dirty ?? false} />
+        <Show when={project() !== null}>
+          <button type="button" class="teldra-browser-studio__site" aria-haspopup="dialog" aria-label="Site" title="Place the building on the map"
+            onClick={() => setSiteOpen(true)}>
+            <StudioIcon name="site" /><span>Site</span>
+          </button>
+        </Show>
         <button class="teldra-browser-studio__open"
           classList={{"teldra-browser-studio__open--project": project() !== null}}
           type="button"
           onClick={() => void open()}
-          disabled={!supported() || opening()}
+          disabled={!supported()}
           aria-label={project() === null ? "Open .teldra" : "Open another"}
           title={project() === null ? "Open a project" : "Open another project"}
         >
@@ -203,6 +223,16 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
             const firstDevice = () => ready().controller.twin.devices[0];
             return (
               <section class="teldra-browser-studio__workspace">
+                <Show when={ready().controller} keyed>
+                  {(controller) => (
+                    <StudioSiteDialog
+                      controller={controller}
+                      open={siteOpen()}
+                      onClose={() => { setSiteOpen(false); setSiteVersion((n) => n + 1); }}
+                      {...(ready().readSiteFootprint ? { readFootprint: () => ready().readSiteFootprint!() } : {})}
+                    />
+                  )}
+                </Show>
                 <div class="teldra-browser-studio__file">
                   <span>Project</span>
                   <strong data-testid="browser-project-file">{ready().fileName}</strong>
@@ -236,6 +266,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
                     <StudioSelectionWorkspace
                       controller={ready().controller}
                       saveMode={ready().saveMode}
+                      externalVersion={siteVersion}
                       {...(ready().rebakeSavedSceneCopy ? {onExportRebakedScene: exportRebakedCopy} : {})}
                       manifest={scene().manifest}
                       glbUrl={scene().glbUrl}
