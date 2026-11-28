@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          lfs: true
 
       - uses: pnpm/action-setup@v6
         with:
@@ -26,7 +28,7 @@ jobs:
           package-manager-cache: false
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Check generated schema contracts
         run: pnpm schema:check
@@ -52,6 +54,15 @@ jobs:
       - name: Build Studio application
         run: pnpm --filter @teldra/studio build
 
+      - name: Verify assembled Pages application
+        run: node tools/site/measure-studio.mjs && node tools/site/assemble-pages.mjs && node tools/site/verify-pages.mjs
+
+      - name: Diagnose 21D near-coplanar architectural surfaces
+        run: python3 tools/diagnostics/audit_21d_depth.py
+
+      - name: Audit 21D floor polygon intersections
+        run: python3 tools/diagnostics/audit_21d_polygon_overlap.py
+
       - name: Test
         run: pnpm test
 
@@ -63,6 +74,12 @@ jobs:
 
       - name: Test Storybooks
         run: pnpm storybook:test
+
+      - name: Test deployed application paths and IFC editing
+        run: pnpm --filter @teldra/studio pages:test
+
+      - name: Test real 21D furniture lifecycle (serial, large project)
+        run: pnpm --filter @teldra/studio pages:test:21d
 
       - name: Validate JSON syntax
         run: |
@@ -109,16 +126,62 @@ jobs:
         run: uv python install 3.12
 
       - name: Resolve workspace
-        run: uv sync --group dev
+        run: uv sync --locked --group dev
 
       - name: Check deterministic golden fixture
-        run: uv run python ../tools/fixtures/generate_golden_home.py --check
+        run: uv run --locked python ../tools/fixtures/generate_golden_home.py --check
 
       - name: Lint
-        run: uv run ruff check .
+        run: uv run --locked ruff check .
 
       - name: Format
-        run: uv run ruff format --check .
+        run: uv run --locked ruff format --check .
 
       - name: Test
-        run: uv run pytest
+        run: uv run --locked pytest
+
+
+  browser-compatibility:
+    # Cross-engine CI signals: neither Playwright WebKit nor headless Firefox is
+    # a substitute for real-device/real-browser release certification (#72).
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    env:
+      TELDRA_COMPAT_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.8.1
+          run_install: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Pages application
+        run: pnpm pages:build
+
+      - name: Install selected browser
+        run: pnpm --filter @teldra/studio exec playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Run compatibility signals
+        run: pnpm --filter @teldra/studio compatibility:test
+
+      - name: Retain execution evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: compat-${{ matrix.browser }}-${{ github.run_id }}
+          path: apps/studio/test-results
+          if-no-files-found: warn

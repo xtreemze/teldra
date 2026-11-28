@@ -50,6 +50,11 @@ export interface LightingProjection {
   };
 }
 
+export * from "./environment-tile.js";
+export * from "./osm-environment.js";
+export * from "./scene-regeneration.js";
+export * from "./scene-regeneration-coordinator.js";
+
 export function createTwinProjection(project: TwinProject): TwinProjection {
   const buildingObjects: TwinObjectProjection[] = project.building.refs.map((reference) => ({
     canonicalId: reference.id,
@@ -75,3 +80,4 @@ export function createTwinProjection(project: TwinProject): TwinProjection {
     objects: [...buildingObjects, ...devices],
   };
 }
+export * from "./plan.js";

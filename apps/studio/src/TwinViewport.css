@@ -1,22 +1,190 @@
-.teldra-twin-viewport {
-  display: grid;
-  gap: 0.75rem;
-  width: min(100%, 48rem);
+.teldra-twin-viewport { position: relative; width: 100%; min-width: 0; color: #e7edf4; font: .82rem/1.4 var(--teldra-font-body, system-ui, sans-serif); }
+.teldra-twin-viewport__canvas { display: block; width: 100%; height: clamp(32rem, calc(100vh - 10rem), 70rem); background: #1c242b; border: 1px solid #354556; border-radius: .65rem; touch-action: none; }
+.teldra-twin-viewport__status { display: flex; flex-wrap: wrap; gap: .7rem; padding: .45rem .2rem; color: #a8b5c4; font: .7rem/1.4 ui-monospace, monospace; }
+.teldra-view-controls { position: absolute; inset: 0 0 2rem; pointer-events: none; }
+.teldra-view-controls__bar { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+.teldra-view-controls > .teldra-view-controls__bar { position: absolute; top: .75rem; left: .75rem; max-width: calc(100% - 10rem); padding: .3rem; border: 1px solid #526170; border-radius: .55rem; background: #17212deF; box-shadow: 0 .35rem 1rem #0004; pointer-events: auto; }
+.teldra-view-controls button, .teldra-view-controls select, .teldra-view-controls summary { min-height: 2.15rem; padding: .35rem .55rem; color: #e7edf4; background: #293a48; border: 1px solid #536677; border-radius: .35rem; font: inherit; cursor: pointer; }
+.teldra-view-controls button:hover:not(:disabled), .teldra-view-controls summary:hover { background: #405668; }
+.teldra-view-controls button:disabled { opacity: .45; cursor: not-allowed; }
+.teldra-view-controls :focus-visible { outline: 3px solid #79d8cb; outline-offset: 2px; }
+.teldra-view-controls label { display: inline-flex; align-items: center; gap: .35rem; }
+.teldra-view-controls__navigation > .teldra-view-controls__bar { position: absolute; bottom: .75rem; left: .75rem; padding: .3rem; border: 1px solid #526170; border-radius: .55rem; background: #17212def; pointer-events: auto; }
+.teldra-view-controls__navigation > .teldra-view-controls__bar:last-child { left: auto; right: .75rem; }
+.teldra-orientation { position: absolute; top: .75rem; right: .75rem; width: 120px; height: 120px; border: 1px solid #526170; border-radius: .65rem; background: #17212de8; pointer-events: auto; }
+.teldra-orientation svg { position: absolute; width: 100%; height: 100%; }
+.teldra-orientation .teldra-orientation__axis { position: absolute; transform: translate(-50%, -50%); padding: 0; min-height: 30px; width: 30px; border-radius: 50%; font-size: .7rem; font-weight: 700; background: #dce9ed; color: #172536; border: 1px solid #627283; }
+.teldra-view-controls__panel { position: absolute; top: 4.5rem; left: .75rem; pointer-events: auto; }
+.teldra-view-controls__panel--help { left: 5.5rem; }
+.teldra-view-controls__panel summary { display: block; list-style: none; background: #17212def; }
+.teldra-view-controls__panel summary::-webkit-details-marker { display: none; }
+.teldra-view-controls__panel summary::after { content: ' ▾'; }
+.teldra-view-controls__panel-content { position: absolute; top: calc(100% + .35rem); left: 0; z-index: 4; width: min(24rem, calc(100vw - 3rem)); max-height: min(50vh, 28rem); overflow: auto; padding: .75rem; border: 1px solid #526170; border-radius: .55rem; background: #17212d; box-shadow: 0 .5rem 1.5rem #0008; }
+.teldra-view-controls__panel-content p { margin: .25rem 0 .7rem; line-height: 1.5; }
+.teldra-view-controls__layers { display: flex; flex-wrap: wrap; gap: .5rem; }
+.teldra-view-controls__layers fieldset { flex: 1; min-width: 9rem; border: 1px solid #526170; border-radius: .35rem; }
+.teldra-view-controls__layers label { display: flex; min-height: 2.2rem; }
+.teldra-view-controls__diagnostic { display: none; }
+.teldra-view-controls__announcement { position: absolute; left: .75rem; bottom: 4rem; padding: .35rem .55rem; border-radius: .35rem; background: #17212def; }
+.teldra-view-controls__announcement:empty { display: none; }
+@media (max-width: 48rem) {
+  .teldra-twin-viewport__canvas { height: 55vh; min-height: 20rem; }
+  .teldra-view-controls { position: static; display: flex; flex-wrap: wrap; gap: .4rem; padding-top: .5rem; pointer-events: auto; }
+  .teldra-view-controls > .teldra-view-controls__bar, .teldra-view-controls__navigation > .teldra-view-controls__bar, .teldra-view-controls__navigation > .teldra-view-controls__bar:last-child { position: static; max-width: none; box-shadow: none; }
+  .teldra-view-controls__navigation { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .teldra-orientation { top: .5rem; right: .5rem; }
+  .teldra-view-controls__panel { position: relative; top: auto; left: auto; }
+  .teldra-view-controls__panel-content { top: auto; bottom: calc(100% + .35rem); }
+  .teldra-view-controls__announcement { position: static; }
+}
+/* The viewport is also embedded independently in Storybook and other surfaces. */
+.teldra-twin-viewport { background: #101821; border-radius: .65rem; }
+
+.teldra-twin-viewport { height: 100%; border-radius: 0; }
+.teldra-twin-viewport__canvas { height: 100%; min-height: 0; border: 0; border-radius: 0; }
+.teldra-view-controls { position: absolute; inset: 0; padding: 0; pointer-events: none; }
+.teldra-view-controls > .teldra-view-controls__bar { position: absolute; top: 3.6rem; left: .85rem; max-width: calc(100% - 10rem); pointer-events: auto; }
+.teldra-orientation { top: 3.6rem; right: .85rem; }
+.teldra-view-controls__panel { position: absolute; top: 6.8rem; left: .85rem; }
+.teldra-view-controls__panel--help { left: 5.8rem; }
+.teldra-view-controls__navigation > .teldra-view-controls__bar { position: absolute; bottom: 2rem; left: .85rem; pointer-events: auto; }
+.teldra-view-controls__navigation > .teldra-view-controls__bar:last-child { left: auto; right: .85rem; }
+.teldra-twin-viewport__status { position: absolute; bottom: .3rem; left: 1rem; padding: .2rem .4rem; border-radius: .3rem; background: #17212de0; max-width: calc(100% - 2rem); }
+.teldra-twin-viewport > label { position: absolute; bottom: .4rem; right: 1rem; z-index: 5; padding: .25rem .5rem; border-radius: .3rem; background: #17212de8; }
+.teldra-twin-viewport__loading { position: absolute; inset: 0; z-index: 30; display: grid; place-content: center; background: #16232de8; font-size: 1rem; color: #dcecf3; }
+@media(max-width:48rem) {
+ .teldra-view-controls > .teldra-view-controls__bar { top: 6.1rem; left: .5rem; max-width: calc(100% - 1rem); font-size: .7rem; }
+ .teldra-orientation { top: auto; bottom: 6.5rem; right: .5rem; width: 120px; height: 120px; }
+ .teldra-view-controls__panel { top: 9.1rem; left: .5rem; }
+ .teldra-view-controls__panel--help { left: 5.4rem; }
+ .teldra-view-controls__navigation > .teldra-view-controls__bar { bottom: 2.4rem; left: .5rem; }
+ .teldra-view-controls__navigation > .teldra-view-controls__bar:last-child { display: none; }
+ .teldra-twin-viewport > label { bottom: 5rem; right: .5rem; max-width: 10rem; }
+ .teldra-view-controls__panel-content { position: absolute; top: calc(100% + .35rem); bottom: auto; max-height: 35vh; }
 }
 
-.teldra-twin-viewport__canvas {
-  display: block;
-  width: 100%;
-  aspect-ratio: 8 / 5;
-  background: rgb(28 31 36);
-  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
-  border-radius: 0.75rem;
-  touch-action: none;
+.teldra-view-controls__panel--appearance { left: 14rem; }
+.teldra-view-controls__panel--appearance .teldra-view-controls__panel-content { display: grid; gap: 1rem; }
+@media(max-width:48rem) { .teldra-view-controls__panel--appearance { left: 13.5rem; } }
+.teldra-view-controls__panel[open] { z-index: 25; }
+@media(max-width:48rem) {
+ .teldra-view-controls > .teldra-view-controls__bar { display: flex; flex-wrap: nowrap; overflow-x: auto; width: calc(100% - 1rem); max-width: none; height: 2.8rem; }
+ .teldra-view-controls > .teldra-view-controls__bar > * { flex-shrink: 0; white-space: nowrap; }
+ .teldra-view-controls__panel { top: 9.4rem; }
+ .teldra-view-controls__panel--appearance { left: 13.5rem; }
+ .teldra-view-controls__panel--appearance .teldra-view-controls__panel-content { left: auto; right: 0; width: min(22rem,calc(100vw - 1rem)); }
+ .teldra-twin-viewport > label { bottom: 6.5rem; left: .5rem; right: auto; max-width: 11rem; }
+}
+/* Standalone viewports have an explicit size; workspace embedding fills its host. */
+.teldra-twin-viewport { width: min(80rem, calc(100vw - 2rem)); height: clamp(28rem, calc(100dvh - 4rem), 70rem); overflow: hidden; }
+.teldra-twin-viewport *, .teldra-twin-viewport *::before, .teldra-twin-viewport *::after { box-sizing: border-box; }
+.teldra-studio-selection-workspace__viewport .teldra-twin-viewport { width: 100%; height: 100%; }
+
+
+/* Compact controls are intentionally separate from the desktop camera toolbox. */
+.teldra-view-controls__mobile { display: none; }
+
+@media (max-width: 48rem) {
+  .teldra-view-controls > .teldra-view-controls__bar,
+  .teldra-view-controls > .teldra-view-controls__navigation,
+  .teldra-view-controls > .teldra-view-controls__panel { display: none; }
+
+  .teldra-view-controls__mobile {
+    display: block;
+    position: absolute;
+    z-index: 22;
+    top: 6.7rem;
+    right: .6rem;
+    pointer-events: auto;
+  }
+  .teldra-view-controls__mobile > button {
+    min-width: 60px;
+    min-height: 44px;
+    background: #17212dee;
+    border-color: #546b77;
+    box-shadow: 0 .35rem 1rem #0005;
+  }
+  .teldra-view-controls__mobile > button[aria-expanded="true"] {
+    background: #23433e;
+    border-color: #79d8cb;
+  }
+  .teldra-view-controls__mobile-sheet {
+    position: absolute;
+    top: calc(100% + .4rem);
+    right: 0;
+    display: grid;
+    gap: .65rem;
+    width: min(21rem, calc(100vw - 1.2rem));
+    max-height: min(60dvh, 32rem);
+    overflow-y: auto;
+    padding: .85rem;
+    border: 1px solid #526b78;
+    border-radius: .85rem;
+    background: #17212df8;
+    box-shadow: 0 .8rem 2rem #0009;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  .teldra-view-controls__mobile-sheet > strong { font-size: .9rem; }
+  .teldra-view-controls__mobile-grid {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: .4rem;
+  }
+  .teldra-view-controls__mobile-sheet button,
+  .teldra-view-controls__mobile-sheet select,
+  .teldra-view-controls__mobile-sheet summary {
+    min-height: 44px;
+  }
+  .teldra-view-controls__mobile-sheet label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem;
+    min-height: 44px;
+  }
+  .teldra-view-controls__mobile-sheet details {
+    border-top: 1px solid #425969;
+    padding-top: .35rem;
+  }
+  .teldra-view-controls__mobile-sheet summary {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    padding: .6rem;
+  }
+  .teldra-view-controls__mobile-layers { display: grid; gap: .25rem; }
+  .teldra-view-controls__mobile-layers label { justify-content: flex-start; }
+  .teldra-view-controls__mobile-layers input[type="range"] { min-width: 0; flex: 1; }
+  .teldra-twin-viewport__status {
+    max-width: calc(100% - 1.2rem);
+    font-size: .65rem;
+    opacity: .7;
+  }
 }
 
-.teldra-twin-viewport__status {
-  display: flex;
-  gap: 1rem;
-  font: 0.75rem/1.4 ui-monospace, monospace;
-  opacity: 0.72;
+
+/* Mobile diagnostics and source visibility belong in View > Layers, not on the canvas. */
+@media (max-width: 48rem) {
+  .teldra-twin-viewport__status,
+  .teldra-twin-viewport > .teldra-twin-viewport__source-visibility { display: none; }
+  .teldra-view-controls__mobile {
+    z-index: 27;
+    top: .55rem;
+    right: 5.75rem;
+  }
+  .teldra-view-controls__mobile > button {
+    min-width: 56px;
+    min-height: 44px;
+    padding: .45rem .7rem;
+    border-radius: .7rem;
+    background: #17212de8;
+    box-shadow: 0 .25rem .8rem #0004;
+    font-size: .81rem;
+    font-weight: 600;
+  }
+  .teldra-view-controls__mobile-sheet {
+    max-height: min(72dvh, 34rem);
+    background: #17212df9;
+  }
 }

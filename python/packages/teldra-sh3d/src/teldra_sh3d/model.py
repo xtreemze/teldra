@@ -66,7 +66,7 @@ class Sh3dWallBinding:
 @dataclass(frozen=True, slots=True)
 class Sh3dFurniture:
     source: Sh3dSourceRef
-    kind: Literal["pieceOfFurniture", "doorOrWindow", "light"]
+    kind: Literal["pieceOfFurniture", "doorOrWindow", "light", "shelfUnit"]
     name: str
     level_id: str | None
     x_m: float
@@ -81,6 +81,8 @@ class Sh3dFurniture:
     wall_binding: Sh3dWallBinding | None
     power: float | None
     light_sources: tuple[Sh3dLightSource, ...]
+    visible: bool = True
+    model_mirrored: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,6 +126,19 @@ class Sh3dCamera:
 
 
 @dataclass(frozen=True, slots=True)
+class Sh3dLossEntry:
+    """One SH3D element or attribute the semantic parser does not model.
+
+    ``path`` is the XML tag for elements and ``tag@attribute`` for attributes.
+    Everything in the source that is not modelled appears here: nothing is silent.
+    """
+
+    path: str
+    kind: Literal["element", "attribute"]
+    count: int
+
+
+@dataclass(frozen=True, slots=True)
 class Sh3dHome:
     name: str | None
     version: int | None
@@ -134,3 +149,6 @@ class Sh3dHome:
     rooms: tuple[Sh3dRoom, ...]
     cameras: tuple[Sh3dCamera, ...]
     unsupported_elements: tuple[str, ...]
+    preview_light_color: int = 0xD0D0D0
+    preview_sky_color: int = 0xCCE4FC
+    loss_entries: tuple[Sh3dLossEntry, ...] = ()

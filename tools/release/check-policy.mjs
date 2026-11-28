@@ -1,5 +1,8 @@
 import { access, readFile } from "node:fs/promises";
 import process from "node:process";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { evaluateBrowserCertification } from "../quality/browser-certification.mjs";
 
 const policyUrl = new URL("../../release/policy.json", import.meta.url);
 const policy = JSON.parse(await readFile(policyUrl, "utf8"));
@@ -25,6 +28,17 @@ if (!Array.isArray(lockfiles) || lockfiles.length < 2) {
 for (const required of ["pnpm-lock.yaml", "python/uv.lock"]) {
   if (!lockfiles.includes(required)) {
     fail(`missing required lockfile declaration: ${required}`);
+  }
+}
+
+// Development CI must reject missing lockfiles too; declarations alone cannot
+// establish reproducibility. The installers independently verify lock freshness.
+const repositoryRoot = new URL("../../", import.meta.url);
+for (const required of lockfiles) {
+  try {
+    await access(new URL(required, repositoryRoot));
+  } catch {
+    fail(`required lockfile is absent: ${required}`);
   }
 }
 
@@ -109,25 +123,24 @@ if (policy.licensing?.copiedSweetHome3DImplementationInPortableCore !== false) {
 }
 
 if (releaseMode) {
-  const root = new URL("../../", import.meta.url);
-  const missing = [];
-
-  for (const path of [
-    ...lockfiles,
-    policy.reproducibility.toolchainManifest,
-  ]) {
-    try {
-      await access(new URL(path, root));
-    } catch {
-      missing.push(path);
-    }
+  const quality = JSON.parse(await readFile(new URL("../../quality/budgets.json", import.meta.url), "utf8"));
+  const reportPath = process.env.TELDRA_BROWSER_CERTIFICATION_REPORT ??
+    new URL("../../quality/browser-certification.json", import.meta.url);
+  const report = JSON.parse(await readFile(reportPath, "utf8"));
+  const sourceCommit = execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: fileURLToPath(repositoryRoot), encoding: "utf8",
+  }).trim();
+  const certification = evaluateBrowserCertification(quality, report, sourceCommit);
+  if (!certification.ready) {
+    throw new Error("Release readiness failed: browser certification is incomplete.\n" +
+      [...certification.errors, ...certification.blockers].join("\n"));
+  }
+  try {
+    await access(new URL(policy.reproducibility.toolchainManifest, repositoryRoot));
+  } catch {
+    throw new Error("Release readiness failed: toolchain manifest is absent");
   }
 
-  if (missing.length > 0) {
-    throw new Error(
-      `Release readiness failed: missing reproducibility files: ${missing.join(", ")}`,
-    );
-  }
 
   if (
     String(policy.licensing?.portableCoreTarget ?? "").includes(

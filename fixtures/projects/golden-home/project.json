@@ -1,7 +1,7 @@
 {
   "building": {
     "path": "building.ifc",
-    "sha256": "1b4d49d32f3739add07ba32e4ccb9fdd93ea83a7d7570845c53e158cb3c9c881"
+    "sha256": "12ac5eb755dee606db0397d65b9807e086ba883ac0ffe88973a408aa9028a09b"
   },
   "derived": [
     {

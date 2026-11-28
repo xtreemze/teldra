@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from re import fullmatch
 from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
 
@@ -10,6 +11,7 @@ from .model import (
     Sh3dHome,
     Sh3dLevel,
     Sh3dLightSource,
+    Sh3dLossEntry,
     Sh3dMaterial,
     Sh3dPoint,
     Sh3dRoom,
@@ -20,6 +22,83 @@ from .model import (
 
 CENTIMETRES_TO_METRES = 0.01
 MAX_HOME_XML_BYTES = 16 * 1024 * 1024
+
+_FURNITURE_ATTRIBUTES = frozenset(
+    {
+        "id",
+        "name",
+        "level",
+        "x",
+        "y",
+        "elevation",
+        "width",
+        "depth",
+        "height",
+        "angle",
+        "model",
+        "visible",
+        "modelMirrored",
+    }
+)
+
+# Semantic completeness contract (#164): the exact tags and attributes the parser
+# reads. Anything else present in Home.xml is reported as a loss, never dropped
+# silently. Keep in lockstep with the _parse_* functions below.
+_MODELLED_ATTRIBUTES: dict[str, frozenset[str]] = {
+    "home": frozenset({"version", "name", "wallHeight"}),
+    "environment": frozenset({"lightColor", "skyColor"}),
+    "level": frozenset(
+        {
+            "id",
+            "name",
+            "elevation",
+            "floorThickness",
+            "height",
+            "elevationIndex",
+            "visible",
+            "viewable",
+        }
+    ),
+    "pieceOfFurniture": _FURNITURE_ATTRIBUTES,
+    "shelfUnit": _FURNITURE_ATTRIBUTES,
+    "light": _FURNITURE_ATTRIBUTES | {"power"},
+    "doorOrWindow": _FURNITURE_ATTRIBUTES
+    | {
+        "wallThickness",
+        "wallDistance",
+        "wallWidth",
+        "wallLeft",
+        "wallHeight",
+        "wallTop",
+        "boundToWall",
+    },
+    "material": frozenset({"name", "key", "color", "shininess"}),
+    "lightSource": frozenset({"x", "y", "z", "color", "diameter"}),
+    "wall": frozenset(
+        {
+            "id",
+            "level",
+            "wallAtStart",
+            "wallAtEnd",
+            "xStart",
+            "yStart",
+            "xEnd",
+            "yEnd",
+            "thickness",
+            "height",
+            "heightAtEnd",
+            "arcExtent",
+        }
+    ),
+    "room": frozenset({"id", "level", "name", "floorVisible", "ceilingVisible"}),
+    "point": frozenset({"x", "y"}),
+    "camera": frozenset(
+        {"id", "name", "lens", "x", "y", "z", "yaw", "pitch", "fieldOfView", "attribute", "time"}
+    ),
+    "observerCamera": frozenset(
+        {"id", "name", "lens", "x", "y", "z", "yaw", "pitch", "fieldOfView", "attribute", "time"}
+    ),
+}
 
 
 class Sh3dFormatError(ValueError):
@@ -73,7 +152,15 @@ def parse_home_xml(payload: bytes | str) -> Sh3dHome:
 
     levels = tuple(_parse_level(node, index) for index, node in enumerate(root.findall("level")))
     furniture_nodes = [
-        child for child in root if child.tag in {"pieceOfFurniture", "doorOrWindow", "light"}
+        child
+        for child in root.iter()
+        if child.tag
+        in {
+            "pieceOfFurniture",
+            "doorOrWindow",
+            "light",
+            "shelfUnit",
+        }
     ]
     furniture = tuple(_parse_furniture(node, index) for index, node in enumerate(furniture_nodes))
     walls = tuple(_parse_wall(node, index) for index, node in enumerate(root.findall("wall")))
@@ -81,9 +168,11 @@ def parse_home_xml(payload: bytes | str) -> Sh3dHome:
     camera_nodes = [child for child in root if child.tag in {"camera", "observerCamera"}]
     cameras = tuple(_parse_camera(node, index) for index, node in enumerate(camera_nodes))
 
-    unsupported = tuple(
-        sorted({child.tag for child in root if child.tag in {"furnitureGroup", "shelfUnit"}})
-    )
+    # Group children already carry absolute SH3D placement, not group-local
+    # transforms. Preserve each leaf's source identity without transforming twice;
+    # the group container itself is reported as unmodelled below.
+    loss_entries = _classify_losses(root)
+    unsupported = tuple(sorted(entry.path for entry in loss_entries if entry.kind == "element"))
 
     return Sh3dHome(
         name=root.get("name"),
@@ -95,6 +184,34 @@ def parse_home_xml(payload: bytes | str) -> Sh3dHome:
         rooms=rooms,
         cameras=cameras,
         unsupported_elements=unsupported,
+        preview_light_color=_environment_color(root, "lightColor", 0xD0D0D0),
+        preview_sky_color=_environment_color(root, "skyColor", 0xCCE4FC),
+        loss_entries=loss_entries,
+    )
+
+
+def _classify_losses(root: ElementTree.Element) -> tuple[Sh3dLossEntry, ...]:
+    """Count every element/attribute outside the modelled contract."""
+
+    elements: dict[str, int] = {}
+    attributes: dict[str, int] = {}
+    for node in root.iter():
+        modelled = _MODELLED_ATTRIBUTES.get(node.tag)
+        if modelled is None:
+            elements[node.tag] = elements.get(node.tag, 0) + 1
+            continue
+        for name in node.attrib:
+            if name not in modelled:
+                key = f"{node.tag}@{name}"
+                attributes[key] = attributes.get(key, 0) + 1
+    return tuple(
+        sorted(
+            (
+                *(Sh3dLossEntry(path, "element", count) for path, count in elements.items()),
+                *(Sh3dLossEntry(path, "attribute", count) for path, count in attributes.items()),
+            ),
+            key=lambda entry: (entry.kind, entry.path),
+        )
     )
 
 
@@ -114,7 +231,7 @@ def _parse_level(node: ElementTree.Element, ordinal: int) -> Sh3dLevel:
 
 def _parse_furniture(node: ElementTree.Element, ordinal: int) -> Sh3dFurniture:
     kind = node.tag
-    if kind not in {"pieceOfFurniture", "doorOrWindow", "light"}:
+    if kind not in {"pieceOfFurniture", "doorOrWindow", "light", "shelfUnit"}:
         raise Sh3dFormatError(f'Unsupported furniture element "{kind}".')
 
     materials = tuple(_parse_material(material) for material in node.findall("material"))
@@ -151,6 +268,8 @@ def _parse_furniture(node: ElementTree.Element, ordinal: int) -> Sh3dFurniture:
         wall_binding=wall_binding,
         power=_float(node, "power", default=0.5) if kind == "light" else None,
         light_sources=light_sources,
+        visible=_boolean(node, "visible", default=True),
+        model_mirrored=_boolean(node, "modelMirrored", default=False),
     )
 
 
@@ -158,7 +277,7 @@ def _parse_material(node: ElementTree.Element) -> Sh3dMaterial:
     return Sh3dMaterial(
         name=_required(node, "name"),
         key=node.get("key"),
-        color=_optional_int(node, "color"),
+        color=_color(node, optional=True),
         shininess=_optional_float(node, "shininess"),
     )
 
@@ -168,7 +287,7 @@ def _parse_light_source(node: ElementTree.Element) -> Sh3dLightSource:
         x_ratio=_float(node, "x"),
         y_ratio=_float(node, "y"),
         z_ratio=_float(node, "z"),
-        color=_integer(node, "color"),
+        color=_color(node),
         diameter_ratio=_optional_float(node, "diameter"),
     )
 
@@ -286,9 +405,17 @@ def _optional_float(node: ElementTree.Element, name: str) -> float | None:
         ) from error
 
 
-def _integer(node: ElementTree.Element, name: str) -> int:
-    value = _required(node, name)
-    return _parse_integer(node, name, value)
+def _color(node: ElementTree.Element, *, optional: bool = False) -> int | None:
+    value = node.get("color") if optional else _required(node, "color")
+    if value is None:
+        return None
+    # SH3D exports hexadecimal color bit patterns, including digit-only values.
+    # Do not use the integer-field parser: decimal interpretation changes colors.
+    if fullmatch(r"[0-9a-fA-F]{1,8}", value) is None:
+        raise Sh3dFormatError(
+            f'{node.tag} attribute "color" must be 1-8 hexadecimal digits, got "{value}".'
+        )
+    return int(value, 16)
 
 
 def _optional_int(
@@ -323,3 +450,13 @@ def _boolean(node: ElementTree.Element, name: str, *, default: bool) -> bool:
     raise Sh3dFormatError(
         f'{node.tag} attribute "{name}" must be "true" or "false", got "{value}".'
     )
+
+
+def _environment_color(root: ElementTree.Element, name: str, default: int) -> int:
+    environment = root.find("environment")
+    if environment is None or environment.get(name) is None:
+        return default
+    value = environment.get(name)
+    if fullmatch(r"[0-9a-fA-F]{1,8}", value) is None:
+        raise Sh3dFormatError(f"environment {name} must be hexadecimal.")
+    return int(value, 16) & 0xFFFFFF

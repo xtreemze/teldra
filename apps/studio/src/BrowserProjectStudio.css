@@ -1,71 +1,164 @@
 .teldra-browser-studio {
+  --studio-ink: #e7edf4;
+  --studio-muted: #a8b5c4;
+  --studio-panel: #17212d;
+  --studio-border: #354556;
   box-sizing: border-box;
   min-height: 100vh;
-  padding: 2rem;
-  font-family: system-ui, sans-serif;
-  color: CanvasText;
-  background: Canvas;
+  color: var(--studio-ink);
+  background: #101821;
+  font-family: var(--teldra-font-body, system-ui, sans-serif);
 }
-
+.teldra-browser-studio *, .teldra-browser-studio *::before, .teldra-browser-studio *::after { box-sizing: border-box; }
 .teldra-browser-studio__masthead {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 2rem;
-  max-width: 72rem;
-  margin: 0 auto 2rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: .85rem 1.5rem; border-bottom: 1px solid var(--studio-border); background: #17212d;
 }
+.teldra-browser-studio__masthead > div { display: flex; align-items: baseline; gap: 1.25rem; min-width: 0; }
+.teldra-browser-studio__eyebrow { margin: 0; color: #8ddccf; font-size: .78rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.teldra-browser-studio__eyebrow span { color: var(--studio-ink); }
+.teldra-browser-studio__masthead h1 { margin: 0; font-size: .95rem; font-weight: 650; }
+.teldra-browser-studio__masthead p:not(.teldra-browser-studio__eyebrow) { display: none; }
+.teldra-browser-studio button, .teldra-browser-studio select, .teldra-browser-studio input { font: inherit; }
+.teldra-browser-studio button { min-height: 2.5rem; padding: .5rem .8rem; color: var(--studio-ink); background: #263747; border: 1px solid #496072; border-radius: .45rem; cursor: pointer; }
+.teldra-browser-studio button:hover:not(:disabled) { background: #334b5c; }
+.teldra-browser-studio button:disabled { cursor: not-allowed; opacity: .48; }
+.teldra-browser-studio :focus-visible { outline: 3px solid #79d8cb; outline-offset: 2px; }
+.teldra-browser-studio__masthead-actions > .teldra-browser-studio__open, .teldra-browser-studio__empty > button:not(.teldra-browser-studio__secondary) { color: #10262a; background: #82d8ca; border-color: #82d8ca; font-weight: 700; }
+.teldra-browser-studio__masthead-actions > .teldra-browser-studio__open:hover:not(:disabled), .teldra-browser-studio__empty > button:not(.teldra-browser-studio__secondary):hover:not(:disabled) { background: #a7ece0; }
+.teldra-browser-studio__workspace { padding: 0 1rem 1rem; }
+.teldra-browser-studio__file { display: flex; align-items: center; gap: .6rem; min-height: 3rem; font-size: .85rem; }
+.teldra-browser-studio__file span { color: var(--studio-muted); }
+.teldra-browser-studio__file strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.teldra-browser-studio__empty, .teldra-browser-studio__notice { max-width: 40rem; margin: clamp(4rem, 14vh, 9rem) auto; padding: 2.5rem; border: 1px solid var(--studio-border); border-radius: 1rem; background: var(--studio-panel); box-shadow: 0 1rem 3rem #0004; }
+.teldra-browser-studio__empty h2, .teldra-browser-studio__notice h2 { margin: .8rem 0; font-size: clamp(1.6rem, 4vw, 2.4rem); }
+.teldra-browser-studio__empty p, .teldra-browser-studio__notice p { color: var(--studio-muted); line-height: 1.6; }
+.teldra-browser-studio__empty > button { margin: .75rem .5rem .5rem 0; }
+.teldra-browser-studio__hint { font-size: .85rem; }
+.teldra-browser-studio__error { margin: 0 1rem; color: #ffb6a9; }
+.teldra-browser-studio__error:empty { display: none; }
+@media (max-width: 42rem) { .teldra-browser-studio__masthead { padding: .75rem 1rem; } .teldra-browser-studio__masthead h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .teldra-browser-studio__workspace { padding-inline: .5rem; } .teldra-browser-studio__empty, .teldra-browser-studio__notice { margin: 2rem 1rem; padding: 1.5rem; } }
+/* Keep the app shell and native form controls on one system typeface. */
+body:has(.teldra-browser-studio) { margin: 0; background: #101821; font-family: "Segoe UI", Arial, sans-serif; }
+.teldra-browser-studio { font-family: "Segoe UI", Arial, sans-serif; }
+.teldra-browser-studio, .teldra-studio-selection-workspace { --teldra-font-body: "Segoe UI", Arial, sans-serif; }
 
-.teldra-browser-studio__masthead h1 {
-  margin: 0.25rem 0;
-  font-size: clamp(1.75rem, 4vw, 3rem);
+.teldra-browser-studio__masthead { height: 3.3rem; padding: .4rem 1rem; }
+.teldra-browser-studio__workspace { position: relative; padding: 0; }
+.teldra-browser-studio__file { position: absolute; z-index: 17; left: 1rem; top: .65rem; min-height: 2rem; max-width: 35%; gap: .4rem; padding: .2rem .5rem; border: 1px solid #425868; border-radius: .45rem; background: #17212de8; font-size: .75rem; }
+.teldra-browser-studio__file > span:first-child { display: none; }
+.teldra-browser-studio__file span:last-child { font-size: .65rem; }
+.teldra-browser-studio__loading { position: fixed; z-index: 50; inset: 3.3rem 0 0; display: grid; place-content: center; gap: 1rem; text-align: center; background: #101821f5; color: #dcecf3; }
+.teldra-browser-studio__loading span { font-size: .85rem; color: #acd8d0; }
+@media(max-width:48rem) { .teldra-browser-studio__file { max-width: calc(100% - 1rem); left: .5rem; top: .4rem; } }
+
+/* Compact install/update affordances never cover the 3D viewport by default. */
+.teldra-browser-studio__masthead {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
 }
-
-.teldra-browser-studio__masthead p {
-  max-width: 44rem;
+.teldra-browser-studio__masthead-actions, .teldra-pwa-controls {
+  display: flex; align-items: center; gap: .45rem; flex-shrink: 0;
 }
-
-.teldra-browser-studio__eyebrow {
-  margin: 0;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.teldra-pwa-controls__button, .teldra-pwa-controls__offline {
+  display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap;
+  font-size: .78rem;
 }
-
-.teldra-browser-studio button {
-  min-height: 2.75rem;
-  padding: 0.55rem 0.9rem;
+.teldra-pwa-controls__button svg, .teldra-pwa-controls__offline svg {
+  width: 1rem; height: 1rem; flex: none;
 }
-
-.teldra-browser-studio__workspace,
-.teldra-browser-studio__empty,
-.teldra-browser-studio__notice {
-  max-width: 72rem;
-  margin: 0 auto;
+.teldra-pwa-controls__offline { color: #ffd5a2; }
+.teldra-pwa-controls__notice {
+  max-width: 15rem; font-size: .75rem; line-height: 1.3;
+  color: #d4f5ee;
 }
-
-.teldra-browser-studio__file {
-  display: flex;
-  gap: 0.75rem;
-  align-items: baseline;
-  margin-bottom: 1rem;
-}
-
-.teldra-browser-studio__file span {
-  opacity: 0.7;
-}
-
-.teldra-browser-studio__error {
-  max-width: 72rem;
-  margin: 1rem auto;
-}
-
 @media (max-width: 42rem) {
-  .teldra-browser-studio {
-    padding: 1rem;
+  .teldra-browser-studio__masthead-actions { gap: .3rem; }
+  .teldra-pwa-controls { gap: .25rem; }
+  .teldra-pwa-controls__button { padding-inline: .55rem; }
+  .teldra-pwa-controls__notice {
+    position: absolute; top: 3.3rem; right: .5rem; z-index: 60;
+    max-width: 15rem; padding: .6rem .75rem; border: 1px solid #527a78;
+    border-radius: .5rem; background: #17212d; box-shadow: 0 .4rem 1rem #0005;
   }
+}
 
+@media (max-width: 23rem) {
+  .teldra-browser-studio__masthead { gap: .35rem; }
+  .teldra-browser-studio__masthead > div:first-child { min-width: 0; gap: 0; }
+  .teldra-browser-studio__eyebrow { font-size: .72rem; letter-spacing: .025em; }
+  .teldra-pwa-controls__button { min-width: 2.5rem; justify-content: center; }
+  .teldra-pwa-controls__label { display: none; }
+}
+
+
+/* A loaded mobile project uses one compact app bar: identity, install and file actions. */
+.teldra-browser-studio__open-icon { display: none; }
+.teldra-browser-studio__mobile-title { display: none; }
+@media (max-width: 48rem) {
   .teldra-browser-studio__masthead {
-    flex-direction: column;
+    height: 3.3rem;
+    gap: .5rem;
+    padding: .35rem max(.65rem, env(safe-area-inset-right, 0px)) .35rem max(.65rem, env(safe-area-inset-left, 0px));
   }
+  .teldra-browser-studio__identity {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: .5rem !important;
+    align-items: center !important;
+  }
+  .teldra-browser-studio__eyebrow { flex: none; font-size: .69rem; letter-spacing: .045em; }
+  .teldra-browser-studio__eyebrow span { display: none; }
+  .teldra-browser-studio__masthead h1 {
+    position: static;
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: hidden;
+    clip-path: none;
+    color: var(--studio-ink);
+    font-size: .8rem;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .teldra-browser-studio__desktop-title { display: none; }
+  .teldra-browser-studio__mobile-title { display: inline; }
+  .teldra-browser-studio__masthead:not(.teldra-browser-studio__masthead--loaded) h1 { display: none; }
+  .teldra-browser-studio__file { display: none; } /* The same filename is now in the app bar. */
+  .teldra-browser-studio__masthead-actions { flex: none; gap: .3rem; }
+  .teldra-browser-studio__masthead-actions .teldra-browser-studio__open--project,
+  .teldra-pwa-controls__button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    color: var(--studio-ink);
+    background: #263747;
+    border: 1px solid #496072;
+    border-radius: .7rem;
+  }
+  .teldra-browser-studio__masthead-actions .teldra-browser-studio__open--project:hover:not(:disabled) { background: #334b5c; }
+  .teldra-browser-studio__open--project .teldra-browser-studio__open-icon { display: block; width: 1.2rem; height: 1.2rem; }
+  .teldra-browser-studio__open--project .teldra-browser-studio__open-label,
+  .teldra-pwa-controls__button .teldra-pwa-controls__label { display: none; }
+}
+
+/* Project metadata must not intercept viewport tools when the metadata row wraps.
+   Preserve direct interaction with the explicit agent opt-in checkbox. */
+.teldra-browser-studio__file { pointer-events: none; }
+.teldra-browser-studio__file .teldra-browser-studio__agent-read,
+.teldra-browser-studio__file .teldra-browser-studio__agent-read input { pointer-events: auto; }
+
+.teldra-browser-studio__site { display: inline-flex; align-items: center; gap: .35rem; }
+.teldra-browser-studio__site svg { width: 1.1rem; height: 1.1rem; flex: none; }
+@media (max-width: 48rem) {
+  .teldra-browser-studio__site { justify-content: center; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: .7rem; }
+  .teldra-browser-studio__site span { display: none; }
 }

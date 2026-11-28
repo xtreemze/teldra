@@ -1,9 +1,16 @@
-import { canonicalTwinFingerprint } from "@teldra/application";
+import { canonicalTwinFingerprint, convexFootprintFromWalls, type LocalPoint } from "@teldra/application";
 import { assertTwinIntegrity, type TwinProject } from "@teldra/domain";
 import {
   openProjectPersistence,
   openTeldraArchive,
   replaceTeldraTwin,
+  applyTeldraBuilding,
+  rebakeTeldraSceneCopy,
+  readScenePlacementOverrides,
+  type ScenePlacementOverride,
+  type SceneProvenance,
+  SCENE_PLACEMENT_OVERRIDES_PATH,
+  SCENE_SOURCE_IFC_PATH,
   sha256Bytes,
   type OpenTeldraArchive,
   type ProjectStorageAdapter,
@@ -13,7 +20,7 @@ import {
   parseSceneManifest,
   type TeldraSceneManifest,
 } from "@teldra/scene-manifest";
-import { StudioProjectController } from "./StudioProjectController";
+import { StudioProjectController, validateIfcScenePlacements, type StudioBuildingData } from "./StudioProjectController";
 
 export interface BrowserWritableFile {
   write(data: Uint8Array): Promise<void>;
@@ -22,6 +29,7 @@ export interface BrowserWritableFile {
 }
 
 export interface BrowserTeldraFileHandle {
+  readonly saveMode?: "direct" | "download";
   readonly name: string;
   getFile(): Promise<Blob>;
   createWritable(): Promise<BrowserWritableFile>;
@@ -71,19 +79,49 @@ export interface BrowserAssetUrlFactory {
 export interface BrowserStudioScene {
   readonly manifest: TeldraSceneManifest;
   readonly glbUrl: string;
+  readonly placements: readonly ScenePlacementOverride[];
 }
 
 export interface BrowserStudioProject {
+  readonly saveMode?: "direct" | "download";
   readonly fileName: string;
   readonly projectKey: string;
   readonly controller: StudioProjectController;
   readonly scene?: BrowserStudioScene;
+  /** Regenerate a separate validated archive copy; never changes the loaded project. */
+  rebakeSavedSceneCopy?(): Promise<Uint8Array>;
+  /** Read-only building footprint (IFC metres) derived from the canonical IFC; `undefined` when none can be derived. */
+  readSiteFootprint?(): Promise<readonly LocalPoint[] | undefined>;
   close(): Promise<void>;
 }
 
 interface BrowserStudioSceneResource {
   readonly scene: BrowserStudioScene;
   dispose(): void;
+}
+
+let footprintApi: Promise<{ api: import("web-ifc").IfcAPI; read: typeof import("@teldra/ifc-edit").readWallFootprintSegments }> | undefined;
+
+/**
+ * Footprint evidence for site alignment: the convex outline of the IFC wall axes, read-only. Any IFC this
+ * reader cannot interpret simply yields no footprint, so manual placement stays available.
+ */
+async function readIfcSiteFootprint(bytes: Uint8Array): Promise<readonly LocalPoint[] | undefined> {
+  footprintApi ??= (async () => {
+    const [{ IfcAPI }, { readWallFootprintSegments }, wasm] = await Promise.all([
+      import("web-ifc"), import("@teldra/ifc-edit"), import("web-ifc/web-ifc.wasm?url"),
+    ]);
+    const api = new IfcAPI(); await api.Init(() => wasm.default, true);
+    return { api, read: readWallFootprintSegments };
+  })();
+  try {
+    const { api, read } = await footprintApi;
+    const walls = read(api, bytes);
+    if (walls.length === 0) return undefined;
+    return convexFootprintFromWalls(walls.map((w) => ({ start: w.start, end: w.end, thickness: w.thickness })));
+  } catch {
+    return undefined;
+  }
 }
 
 const inProcessLocks = new Map<string, string>();
@@ -212,6 +250,7 @@ export class BrowserTeldraFileStorage
   readonly #recoveryStore: BrowserRecoveryStore;
   readonly #projectKey: string;
   #archive: OpenTeldraArchive;
+  #scene?: SceneProvenance;
   #revision = 0;
   #lockOwner: string | null = null;
   #releaseWebLock: (() => void) | null = null;
@@ -230,7 +269,7 @@ export class BrowserTeldraFileStorage
     this.#projectKey = [
       "teldra",
       handle.name,
-      archive.manifest.building.sha256,
+      archive.manifest.derived?.find((artifact) => artifact.path === SCENE_SOURCE_IFC_PATH)?.sha256 ?? archive.manifest.building.sha256,
     ].join(":");
   }
 
@@ -248,6 +287,8 @@ export class BrowserTeldraFileStorage
   get archive(): OpenTeldraArchive {
     return this.#archive;
   }
+
+  configureScene(scene: SceneProvenance): void { this.#scene = scene; }
 
   get projectKey(): string {
     return this.#projectKey;
@@ -369,15 +410,16 @@ export class BrowserTeldraFileStorage
     project: StoredProject<TwinProject>,
   ): Promise<string> {
     this.#assertWriteOwner(projectKey, ownerId);
-    const replacement = await replaceTeldraTwin(
-      this.#archive,
-      project.canonical,
-    );
+    const building = project.derived as StudioBuildingData | undefined;
+    // Building first: the stored placement record is validated against the twin it was saved with. Replacing the twin first
+    // would reject a record that still names furniture removed in this very save.
+    const withBuilding = building === undefined ? this.#archive : await applyTeldraBuilding(this.#archive, building.bytes, building.scene, building.placements);
+    const combined = await replaceTeldraTwin(withBuilding, project.canonical);
     const stageId = `browser-stage:${++this.#stageSequence}`;
     this.#staged.set(stageId, {
       stored: structuredClone(project),
-      bytes: replacement.bytes,
-      archive: replacement.archive,
+      bytes: combined.bytes,
+      archive: combined.archive,
     });
     return stageId;
   }
@@ -449,10 +491,14 @@ export class BrowserTeldraFileStorage
     twin: TwinProject,
     revision: number,
   ): StoredProject<TwinProject> {
+    const building = this.#archive.entries.find((entry) => entry.path === this.#archive.manifest.building.path);
+    const override = this.#archive.entries.find((entry) => entry.path === SCENE_PLACEMENT_OVERRIDES_PATH);
+    const placements = override ? (JSON.parse(new TextDecoder().decode(override.bytes)) as { placements: ScenePlacementOverride[] }).placements : [];
     return {
       revision,
       fingerprint: canonicalTwinFingerprint(twin),
       canonical: structuredClone(twin),
+      ...(this.#scene && building ? { derived: { bytes: building.bytes.slice(), placements, scene: this.#scene } satisfies StudioBuildingData } : {}),
     };
   }
 
@@ -549,16 +595,79 @@ export async function openBrowserTeldraProject(
       storage.archive,
       assetUrlFactory,
     );
+    if (sceneResource) storage.configureScene(sceneResource.scene.manifest);
+    const buildingEntry = storage.archive.entries.find((entry) => entry.path === storage.archive.manifest.building.path);
+    const sourceEntry = storage.archive.entries.find((entry) => entry.path === SCENE_SOURCE_IFC_PATH) ?? buildingEntry;
+    type RebakeIfcAdapter = import("@teldra/application").IfcFurnitureAdapter & {
+      readTessellationSignature(bytes: Uint8Array, guid: string): string;
+    };
+    let adapterPromise: Promise<RebakeIfcAdapter> | undefined;
+    const createAdapter = () => adapterPromise ??= (async () => {
+      const [{ IfcAPI }, { readFurniturePose, writeFurniturePose, readFurnitureGeometryScale, writeFurnitureGeometryScale, readFurnitureSourceDimensions, readFurnitureTessellationSignature, duplicateFurniture, removeFurniture }, wasm] = await Promise.all([
+        import("web-ifc"), import("@teldra/ifc-edit"), import("web-ifc/web-ifc.wasm?url"),
+      ]);
+      const api = new IfcAPI(); await api.Init(() => wasm.default, true);
+      return {
+        read: (bytes: Uint8Array, id: string) => readFurniturePose(api, bytes, id),
+        write: (bytes: Uint8Array, id: string, pose: import("@teldra/application").FurnitureWorldPose) => writeFurniturePose(api, bytes, id, pose),
+        readScale: (bytes: Uint8Array, id: string) => readFurnitureGeometryScale(api, bytes, id),
+        writeScale: (bytes: Uint8Array, id: string, scale: import("@teldra/application").FurnitureGeometryScale) =>
+          writeFurnitureGeometryScale(api, bytes, id, scale),
+        readSourceDimensions: (bytes: Uint8Array, id: string) =>
+          readFurnitureSourceDimensions(api, bytes, id),
+        readTessellationSignature: (bytes: Uint8Array, id: string) =>
+          readFurnitureTessellationSignature(api, bytes, id),
+        duplicate: (bytes: Uint8Array, id: string, newId: string, options?: import("@teldra/application").FurnitureDuplicateOptions) =>
+          duplicateFurniture(api, bytes, id, newId, options),
+        remove: (bytes: Uint8Array, id: string) => removeFurniture(api, bytes, id),
+      };
+    })();
+    if (sceneResource?.scene.placements.length && sourceEntry && buildingEntry) {
+      validateIfcScenePlacements(await createAdapter(), sourceEntry.bytes, buildingEntry.bytes, sceneResource.scene.placements);
+    }
     const controller = new StudioProjectController(
       opened.primary.canonical,
       opened.session,
+      sceneResource && buildingEntry ? {
+        bytes: buildingEntry.bytes.slice(), scene: sceneResource.scene.manifest, placements: sceneResource.scene.placements,
+        sourceBytes: (sourceEntry ?? buildingEntry).bytes.slice(),
+        createAdapter,
+      } : undefined,
     );
 
     return {
       fileName: handle.name,
+      saveMode: handle.saveMode ?? "direct",
       projectKey: storage.projectKey,
       controller,
+      ...(buildingEntry ? { readSiteFootprint: () => readIfcSiteFootprint(buildingEntry.bytes) } : {}),
       ...(sceneResource === null ? {} : { scene: sceneResource.scene }),
+      ...(sceneResource === null ? {} : {
+        rebakeSavedSceneCopy: async () => {
+          if (controller.dirty) throw new Error(
+            "Save the IFC project before rebuilding a separate 3D scene copy.",
+          );
+          const snapshot = storage.archive;
+          const regenerated = await rebakeTeldraSceneCopy(
+            snapshot, sceneResource.scene.manifest,
+            async (sourceIfc, currentIfc, placements) => {
+              const adapter = await createAdapter();
+              validateIfcScenePlacements(adapter, sourceIfc, currentIfc, placements);
+              const checked = new Set<string>();
+              for (const placement of placements) {
+                if (checked.has(placement.ifcGlobalId)) throw new Error("Duplicate IFC rebake identity.");
+                checked.add(placement.ifcGlobalId);
+                const before = adapter.readTessellationSignature(sourceIfc, placement.ifcGlobalId);
+                const after = adapter.readTessellationSignature(currentIfc, placement.ifcGlobalId);
+                if (before !== after) throw new Error(
+                  "Canonical IFC source triangulation changed; GLB rebake requires regeneration from IFC.",
+                );
+              }
+            },
+          );
+          return regenerated.bytes;
+        },
+      }),
       close: async () => {
         try {
           await opened.session.close();
@@ -650,11 +759,13 @@ async function resolveBrowserStudioScene(
     );
   }
 
+  const overrides = await readScenePlacementOverrides(archive, manifest);
   const glbUrl = assetUrlFactory.create(glb.bytes, "model/gltf-binary");
   return {
     scene: {
       manifest,
       glbUrl,
+      placements: overrides?.placements ?? [],
     },
     dispose: () => assetUrlFactory.revoke(glbUrl),
   };

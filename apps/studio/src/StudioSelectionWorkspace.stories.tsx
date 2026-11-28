@@ -230,9 +230,10 @@ class StoryMemoryStorage implements ProjectStorageAdapter<TwinProject> {
   }
 }
 
-function GoldenHomeSelectionHarness(props: { readonly physicalControl?: boolean } = {}) {
+function GoldenHomeSelectionHarness(props: { readonly physicalControl?: boolean; readonly enableRebake?: boolean } = {}) {
   const [controller, setController] =
     createSignal<StudioProjectController | null>(null);
+  const [rebaked, setRebaked] = createSignal(0);
   const [projected, setProjected] =
     createSignal<TwinViewportClientPoint | null>(null);
   const liveState = new StudioLiveStateController();
@@ -325,6 +326,7 @@ function GoldenHomeSelectionHarness(props: { readonly physicalControl?: boolean 
             controller={ready()}
             manifest={manifest}
             glbUrl="/fixtures/twin-pick.glb"
+            {...(props.enableRebake ? {onExportRebakedScene: async () => {setRebaked(value => value+1);}} : {})}
             liveState={liveState}
             {...(props.physicalControl === true
               ? { physicalControl }
@@ -378,6 +380,7 @@ function GoldenHomeSelectionHarness(props: { readonly physicalControl?: boolean 
           Inject live unavailable
         </button>
       </aside>
+      <output data-testid="workspace-rebake-count">{rebaked()}</output>
       <output hidden aria-label="Workspace fixture pick position">
         <span data-testid="workspace-projected-x">
           {projected()?.clientX ?? "pending"}
@@ -406,4 +409,8 @@ export const GoldenHome: Story = {
 
 export const AuthorizedLightControl: Story = {
   render: () => <GoldenHomeSelectionHarness physicalControl />,
+};
+
+export const RebuildCopy: Story = {
+  render: () => <GoldenHomeSelectionHarness enableRebake />,
 };
