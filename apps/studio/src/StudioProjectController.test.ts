@@ -573,6 +573,15 @@ describe("StudioProjectController furniture lifecycle", () => {
       // The device-bound lamp cannot be removed, so it is the nearest remaining furniture.
       expect(await bare.controller.suggestInsertionPose()).toEqual({ position: [2.75, 2, 0], yawRadians: 0 });
     });
+    it("vetoes removal of an element hosting IFC openings before any click, from the IFC adapter, and removes nothing", async () => {
+      const hosting = { ...adapter, removalBlock: (_b: Uint8Array, id: string) => id === chairGuid ? "This element hosts 1 IFC opening; remove or re-host it first." : null };
+      const { controller } = await setup(hosting);
+      await controller.prepareRemovalCheck();
+      expect(controller.removalBlock("chair")).toMatch(/hosts 1 IFC opening/);
+      const before = structuredClone(controller.twin), depth = controller.history.undoDepth;
+      await expect(controller.removeFurniture("chair")).rejects.toThrow(/hosts 1 IFC opening/);
+      expect(controller.twin).toEqual(before); expect(controller.history.undoDepth).toBe(depth); expect(controller.dirty).toBe(false);
+    });
     it("explains before any click why a device-bound fixture cannot be removed, and allows plain furniture", async () => {
       const { controller } = await setup();
       expect(controller.removalBlock("fixture:living-room-floor-lamp")).toMatch(/device:living-room-floor-lamp.*Remove or re-attach/);

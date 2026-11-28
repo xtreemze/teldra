@@ -397,12 +397,25 @@ export class StudioProjectController {
     this.#syncScene(this.#ifc!.lastAffectedGlobalIds);
     return newId;
   }
-  /** Why this object cannot be removed, decided before any click (null: removable). Same veto the command applies. */
+  /**
+   * Why this object cannot be removed, decided before any click (null: removable). Same vetoes the command applies:
+   * attached twin devices, then IFC hosting (openings, fillings, dependent placements) once the IFC session is prepared.
+   */
   removalBlock(canonicalId: string): string | null {
     if (!this.#building) return "This project has no editable IFC scene.";
-    try { assertFurnitureRemovable(this.twin, canonicalId); return null; }
+    try { assertFurnitureRemovable(this.twin, canonicalId); }
     catch (error) { if (error instanceof FurnitureRemovalVetoError) return error.message; throw error; }
+    if (!this.#ifc) return null; // `prepareRemovalCheck` loads the IFC session; `removeFurniture` re-checks authoritatively.
+    const ref = this.twin.building.refs.find(value => value.id === canonicalId)!;
+    const cached = this.#removalChecks.get(canonicalId); // the IFC parse is costly; re-run only when the IFC changed
+    if (cached && cached.version === this.#ifcVersion) return cached.reason;
+    const reason = this.#ifc.removalBlock(ref.ifcGlobalId);
+    this.#removalChecks.set(canonicalId, { version: this.#ifcVersion, reason });
+    return reason;
   }
+  readonly #removalChecks = new Map<string, { version: number; reason: string | null }>();
+  /** Loads the IFC session so `removalBlock` can see IFC hosting. Safe to call repeatedly. */
+  async prepareRemovalCheck(): Promise<void> { if (this.#building) await this.#ensureIfc(); }
   /** Loads the IFC session so insertion capability and storeys are known. Safe to call repeatedly. */
   async prepareInsertion(): Promise<void> {
     if (!this.#building) return;
@@ -467,6 +480,8 @@ export class StudioProjectController {
     const ref = this.#furnitureRef(canonicalId);
     assertFurnitureRemovable(this.twin, canonicalId); // veto first: nothing is touched when a device is attached
     await this.#ensureIfc();
+    const hosting = this.#ifc!.removalBlock(ref.ifcGlobalId);
+    if (hosting) throw new Error(hosting); // veto before any IFC or twin change: hosted openings are never orphaned
     this.#ifc!.remove(ref.ifcGlobalId);
     try { this.#editor.removeBuildingRef(canonicalId); }
     catch (error) { this.#ifc!.undo(); throw error; }

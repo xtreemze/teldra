@@ -3,7 +3,7 @@ import raw from "../../../fixtures/projects/golden-home/building.ifc?raw";
 import { IfcAPI, IFCFURNITURE, IFCRELCONTAINEDINSPATIALSTRUCTURE } from "web-ifc";
 import { emitFixtureEdit } from "./emit-ifc.js";
 import {
-  duplicateFurniture, removeFurniture, readFurniturePose, writeFurniturePose,
+  duplicateFurniture, removeFurniture, furnitureRemovalBlock, readFurniturePose, writeFurniturePose,
   readFurnitureGeometryScale, writeFurnitureGeometryScale, readFurnitureSourceDimensions,
   FurnitureLifecycleError,
 } from "../src/index.js";
@@ -201,6 +201,22 @@ describe("removeFurniture", () => {
     const dependent = richFixture(f => [`#${f.next}=IFCLOCALPLACEMENT(#${f.place},#${f.axis});`]);
     try { removeFurniture(a, dependent, guid); expect.unreachable(); }
     catch (e) { expect((e as FurnitureLifecycleError).code).toBe("dependent-placement"); }
+  });
+
+  it("pre-flights removal: names the hosted opening, the filling and dependent placements without touching bytes", async () => {
+    const a = await api();
+    expect(furnitureRemovalBlock(a, richFixture(), guid)).toBeNull();
+    const host = richFixture(f => [`#${f.next}=IFCOPENINGELEMENT('1Ku0EdV$X7qxV8_lKszoFq',$,'Opening',$,$,#${f.place},$,$,.OPENING.);`,
+      `#${f.next + 1}=IFCRELVOIDSELEMENT('31lGOMRir8fONp6JFdxBYG',$,$,$,#${f.chair},#${f.next});`]);
+    const snapshot = host.slice();
+    expect(furnitureRemovalBlock(a, host, guid)).toMatch(/hosts 1 IFC opening.*door or window/i);
+    expect(host).toEqual(snapshot);
+    try { removeFurniture(a, host, guid); expect.unreachable(); }
+    catch (e) { expect((e as FurnitureLifecycleError).code).toBe("hosted-opening"); }
+    const filler = richFixture(f => [`#${f.next}=IFCOPENINGELEMENT('1Ku0EdV$X7qxV8_lKszoFq',$,'Opening',$,$,#${f.place},$,$,.OPENING.);`,
+      `#${f.next + 1}=IFCRELFILLSELEMENT('31lGOMRir8fONp6JFdxBYF',$,$,$,#${f.next},#${f.chair});`]);
+    expect(furnitureRemovalBlock(a, filler, guid)).toMatch(/opening/i);
+    expect(furnitureRemovalBlock(a, richFixture(f => [`#${f.next}=IFCLOCALPLACEMENT(#${f.place},#${f.axis});`]), guid)).toMatch(/dependent/i);
   });
 
   it("reports an unknown GlobalId as not-found", async () => {

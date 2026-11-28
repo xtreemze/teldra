@@ -1,5 +1,5 @@
 import { resolveSceneSelection } from "./resolve-scene-selection.js";
-import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import type { FurnitureEditSession, FurnitureWorldPose, TwinRenderIdentity, FurnitureMeasuredBounds } from "@teldra/runtime-babylon";
 import type { FurnitureGeometryScale } from "@teldra/application";
 import { ProjectDeviceEditor } from "./ProjectDeviceEditor";
@@ -438,6 +438,12 @@ export function StudioSelectionWorkspace(
     const ref = selectedBuildingRef();
     return ref && FURNITURE_KINDS.includes(ref.kind) ? ref : null;
   };
+  // Load the IFC session for the selected furniture so hosted-opening vetoes show before any click.
+  const lifecycleTargetId = createMemo(() => lifecycleTarget()?.id ?? null); // id-keyed: refreshing the selection must not re-trigger
+  createEffect(() => {
+    if (!lifecycleTargetId()) return;
+    void props.controller.prepareRemovalCheck().then(refreshSelection).catch(() => { /* removal itself reports the failure */ });
+  });
   const deleteBlockedReason = () => {
     selectionVersion();
     const ref = lifecycleTarget();
