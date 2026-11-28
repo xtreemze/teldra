@@ -1,10 +1,10 @@
-import { canonicalTwinFingerprint } from "@teldra/application";
+import { canonicalTwinFingerprint, convexFootprintFromWalls, type LocalPoint } from "@teldra/application";
 import { assertTwinIntegrity, type TwinProject } from "@teldra/domain";
 import {
   openProjectPersistence,
   openTeldraArchive,
   replaceTeldraTwin,
-  replaceTeldraBuilding,
+  applyTeldraBuilding,
   rebakeTeldraSceneCopy,
   readScenePlacementOverrides,
   type ScenePlacementOverride,
@@ -90,12 +90,38 @@ export interface BrowserStudioProject {
   readonly scene?: BrowserStudioScene;
   /** Regenerate a separate validated archive copy; never changes the loaded project. */
   rebakeSavedSceneCopy?(): Promise<Uint8Array>;
+  /** Read-only building footprint (IFC metres) derived from the canonical IFC; `undefined` when none can be derived. */
+  readSiteFootprint?(): Promise<readonly LocalPoint[] | undefined>;
   close(): Promise<void>;
 }
 
 interface BrowserStudioSceneResource {
   readonly scene: BrowserStudioScene;
   dispose(): void;
+}
+
+let footprintApi: Promise<{ api: import("web-ifc").IfcAPI; read: typeof import("@teldra/ifc-edit").readWallFootprintSegments }> | undefined;
+
+/**
+ * Footprint evidence for site alignment: the convex outline of the IFC wall axes, read-only. Any IFC this
+ * reader cannot interpret simply yields no footprint, so manual placement stays available.
+ */
+async function readIfcSiteFootprint(bytes: Uint8Array): Promise<readonly LocalPoint[] | undefined> {
+  footprintApi ??= (async () => {
+    const [{ IfcAPI }, { readWallFootprintSegments }, wasm] = await Promise.all([
+      import("web-ifc"), import("@teldra/ifc-edit"), import("web-ifc/web-ifc.wasm?url"),
+    ]);
+    const api = new IfcAPI(); await api.Init(() => wasm.default, true);
+    return { api, read: readWallFootprintSegments };
+  })();
+  try {
+    const { api, read } = await footprintApi;
+    const walls = read(api, bytes);
+    if (walls.length === 0) return undefined;
+    return convexFootprintFromWalls(walls.map((w) => ({ start: w.start, end: w.end, thickness: w.thickness })));
+  } catch {
+    return undefined;
+  }
 }
 
 const inProcessLocks = new Map<string, string>();
@@ -387,8 +413,8 @@ export class BrowserTeldraFileStorage
     const building = project.derived as StudioBuildingData | undefined;
     // Building first: the stored placement record is validated against the twin it was saved with. Replacing the twin first
     // would reject a record that still names furniture removed in this very save.
-    const withBuilding = building === undefined ? { archive: this.#archive } : await replaceTeldraBuilding(this.#archive, building.bytes, building.scene, building.placements);
-    const combined = await replaceTeldraTwin(withBuilding.archive, project.canonical);
+    const withBuilding = building === undefined ? this.#archive : await applyTeldraBuilding(this.#archive, building.bytes, building.scene, building.placements);
+    const combined = await replaceTeldraTwin(withBuilding, project.canonical);
     const stageId = `browser-stage:${++this.#stageSequence}`;
     this.#staged.set(stageId, {
       stored: structuredClone(project),
@@ -614,6 +640,7 @@ export async function openBrowserTeldraProject(
       saveMode: handle.saveMode ?? "direct",
       projectKey: storage.projectKey,
       controller,
+      ...(buildingEntry ? { readSiteFootprint: () => readIfcSiteFootprint(buildingEntry.bytes) } : {}),
       ...(sceneResource === null ? {} : { scene: sceneResource.scene }),
       ...(sceneResource === null ? {} : {
         rebakeSavedSceneCopy: async () => {

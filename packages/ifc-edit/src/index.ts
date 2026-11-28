@@ -6,7 +6,9 @@ import { indexOf, type InverseSnapshot } from "./session-core.js";
 export * from "./edit-session.js";
 export type { FurniturePose } from "./ifc-session.js";
 export * from "./wall.js";
+export * from "./furniture-insert.js";
 export * from "./tessellation.js";
+export * from "./plan.js";
 
 function find(api: IfcAPI, modelID: number, guid: string): Line {
   const found: Line[] = [];
