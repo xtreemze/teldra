@@ -4,6 +4,7 @@ import {
   supportsBrowserTeldraFileAccess,
   type BrowserStudioProject,
 } from "./BrowserTeldraProject";
+import { ImportDiagnostics } from "./ImportDiagnostics";
 import { ProjectDeviceEditor } from "./ProjectDeviceEditor";
 import { openLaunchedProject } from "./PortableProject";
 import { createLatestOpen } from "./LatestOpen";
@@ -181,6 +182,9 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
         </div>
         <div class="teldra-browser-studio__masthead-actions">
         <PwaControls hasUnsavedChanges={() => project()?.controller.dirty ?? false} />
+        <Show when={project()?.importDiagnostics} keyed>
+          {(events) => <ImportDiagnostics events={events} />}
+        </Show>
         <Show when={project() !== null}>
           <button type="button" class="teldra-browser-studio__site" aria-haspopup="dialog" aria-label="Site" title="Place the building on the map"
             onClick={() => setSiteOpen(true)}>

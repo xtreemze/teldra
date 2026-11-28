@@ -27,6 +27,7 @@ describe("SH3D import loss diagnostics (#164)", () => {
       unsupported: 2,
       unclassified: 1,
       sourceRetained: false,
+      preservedInSourceOnlyPaths: ["baseboard", "pieceOfFurniture@catalogId"],
       unsupportedPaths: ["futureThing", "sash"],
       unclassifiedPaths: ["futureThing"],
     });
@@ -53,6 +54,10 @@ describe("SH3D import loss diagnostics (#164)", () => {
     expect(event?.code).toBe("sh3d.import.loss");
     expect(event?.userMessage).toContain("2 unsupported");
     expect(event?.fields.unsupportedPaths?.value).toEqual(["futureThing", "sash"]);
+    expect(event?.fields.preservedInSourceOnlyPaths?.value).toEqual([
+      "baseboard",
+      "pieceOfFurniture@catalogId",
+    ]);
   });
 
   it("is informational when everything unmodelled is preserved in the source", () => {
