@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { gateLockDigest, validateGatePolicy } from "./budget-gates.mjs";
 
 const policy = JSON.parse(
   await readFile(new URL("../../quality/budgets.json", import.meta.url), "utf8"),
@@ -82,6 +83,23 @@ if (
   1000 / policy.interactionBudgets.mobileTargetFrameTimeMs + 0.5
 ) {
   fail("mobile minimum FPS contradicts mobile frame-time target");
+}
+
+for (const error of validateGatePolicy(policy)) fail(error);
+
+const lockUrl = new URL("../../quality/budget-lock.json", import.meta.url);
+const digest = gateLockDigest(policy);
+if (process.argv.includes("--update-lock")) {
+  await writeFile(lockUrl, `${JSON.stringify({ schemaVersion: "0.1.0", sha256: digest }, null, 2)}\n`);
+  console.log(`budget lock updated: ${digest}`);
+} else {
+  const lock = JSON.parse(await readFile(lockUrl, "utf8"));
+  if (lock.sha256 !== digest) {
+    fail(
+      "gated budget thresholds changed without updating quality/budget-lock.json; " +
+        "relaxing a budget needs measured evidence and review, then `node tools/quality/check-policy.mjs --update-lock`",
+    );
+  }
 }
 
 console.log(

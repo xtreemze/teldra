@@ -11,7 +11,7 @@ export const overpassFixtureBody = (): string => readFileSync(resolve(root, "fix
  * Portable `.teldra` built from the synthetic golden-home fixtures (IFC + twin, no 3D scene), so
  * production tests never depend on a private model.
  */
-export async function goldenHomeArchive(): Promise<Uint8Array> {
+export async function goldenHomeArchive(extraEntries: readonly TeldraArchiveEntry[] = []): Promise<Uint8Array> {
   const encoder = new TextEncoder();
   const building = new Uint8Array(readFileSync(resolve(root, "fixtures/projects/golden-home/building.ifc")));
   const twin = new Uint8Array(readFileSync(resolve(root, "fixtures/projects/golden-home/twin.json")));
@@ -25,6 +25,7 @@ export async function goldenHomeArchive(): Promise<Uint8Array> {
     { path: "project.json", bytes: encoder.encode(`${JSON.stringify(manifest, null, 2)}\n`) },
     { path: "building.ifc", bytes: building },
     { path: "twin.json", bytes: twin },
+    ...extraEntries,
   ];
   return encodeStoredZip(entries);
 }

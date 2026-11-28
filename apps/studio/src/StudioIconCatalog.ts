@@ -59,6 +59,7 @@ export const studioIconPaths = {
   cancel: "M5 5l14 14M19 5 5 19",
   search: "M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM21 21l-4.3-4.3",
   more: "M5 12h.01M12 12h.01M19 12h.01",
+  warning: "M12 3 2 20h20L12 3ZM12 10v4M12 17h.01",
 } as const;
 
 export type StudioIconName = keyof typeof studioIconPaths;
@@ -72,5 +73,5 @@ export const studioIconGroups = {
   "Navigation": ["orbit", "pan", "isometric", "top", "front", "right", "frame", "focus", "zoomIn", "zoomOut", "reset"],
   "Visualization": ["layers", "appearance", "texture", "shadows", "visibility", "hidden"],
   "Workspace": ["site", "scene","inspector", "project", "open", "save", "export", "undo", "redo", "settings", "help", "gesture", "haptics", "sound"],
-  "PWA & status": ["install", "update", "offline", "check", "cancel", "search", "more"],
+  "PWA & status": ["install", "update", "offline", "check", "cancel", "search", "more", "warning"],
 } as const satisfies Record<string, readonly StudioIconName[]>;
