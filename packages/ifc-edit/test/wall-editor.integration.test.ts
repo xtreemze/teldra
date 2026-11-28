@@ -3,6 +3,9 @@ import fixture from "../../../fixtures/ifc/connected-walls/building.ifc?raw";
 import { IfcAPI } from "web-ifc";
 import { IfcWallEditor, type IfcWallAdapter } from "@teldra/application";
 import { createIfcWallAdapter } from "../src/index.js";
+import { emitIfcForValidation } from "./emit-ifc.js";
+
+const SOURCE = "fixtures/ifc/connected-walls/building.ifc";
 
 const A = "0TeldraWallAAAAAAAAAA1", B = "0TeldraWallBBBBBBBBBB1", C = "0TeldraWallCCCCCCCCCC1", D = "0TeldraWallDDDDDDDDDD1";
 const STOREY = "0TeldraStoreyAAAAAAAA1", NEW = "0TeldraNewWallAAAAAAA1";
@@ -20,11 +23,21 @@ describe("IfcWallEditor over the real IFC wall writer", () => {
     editor.apply({ kind: "update", globalId: A, geometry: geom(0, 0, 4, 1) });
     expect(editor.read(B).start[1]).toBeCloseTo(1);
     const edited = [...editor.bytes];
+    emitIfcForValidation("wall-move-connected-endpoint", editor.bytes, {
+      source: SOURCE, walls: { [A]: { volume: Math.hypot(4, 1) * 0.2 * 2.5 } },
+    });
     expect(edited).not.toEqual([...bytes]);
     expect(editor.undo()).toBe(true);
     expect([...editor.bytes]).toEqual([...bytes]);
     expect(editor.redo()).toBe(true);
     expect([...editor.bytes]).toEqual(edited);
+  });
+  it("creates a wall on the storey that IfcOpenShell can measure", () => {
+    const editor = new IfcWallEditor(bytes, adapter);
+    editor.apply({ kind: "create", globalId: NEW, storeyGlobalId: STOREY, name: "New", geometry: geom(0, 8, 5, 8) });
+    emitIfcForValidation("wall-create", editor.bytes, {
+      source: SOURCE, allowedAdded: [NEW], walls: { [NEW]: { volume: 5 * 0.2 * 2.5 } },
+    });
   });
   it("rejects unsupported edits with no change to bytes or history", () => {
     const editor = new IfcWallEditor(bytes, adapter);
@@ -43,6 +56,9 @@ describe("IfcWallEditor over the real IFC wall writer", () => {
     ]);
     expect(editor.history.undoDepth).toBe(1);
     expect(editor.read(C).start[1]).toBeCloseTo(1);
+    emitIfcForValidation("wall-batch-create-update-remove", editor.bytes, {
+      source: SOURCE, walls: { [C]: { volume: 2 * 0.2 * 2.5 } },
+    });
     editor.undo();
     expect([...editor.bytes]).toEqual([...bytes]);
   });

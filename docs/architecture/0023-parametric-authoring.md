@@ -177,5 +177,7 @@ Not yet supported, and therefore not offered by Studio: re-hosting openings and
 doors, junction mitring/trimming and T-junction recomputation, `IfcRelSpaceBoundary`
 and room recomputation, curved/profiled walls, twin-device reference checks
 (application commands on `twin.json` must veto removal), derived GLB/scene rebake,
-and cross-checking the output with IfcOpenShell (covered today by web-ifc re-open
-tests on the hand-authored fixture `fixtures/ifc/connected-walls/`).
+and furniture-writer output in the IfcOpenShell gate. Wall writer output is
+cross-checked in CI (#163): `packages/ifc-edit` tests emit edited bytes to
+`TELDRA_IFC_EMIT_DIR`, and `tools/quality/validate_emitted_ifc.py` runs express-rule
+validation, the identity diff and wall volume checks via `teldra_ifc.validation`.
