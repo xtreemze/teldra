@@ -28,6 +28,20 @@ export interface BrowserProjectStudioProps {
   readonly onViewportReady?: (handle: TwinViewportHandle) => void;
 }
 
+/** Publishes the project strip's bottom edge so the viewport's view controls start below it (never underneath its notices). */
+function reserveStripSpace(strip: HTMLElement): void {
+  const workspace = strip.parentElement;
+  if (!workspace || typeof ResizeObserver === "undefined") return;
+  const publish = () => {
+    const bottom = strip.offsetParent && getComputedStyle(strip).display !== "none" ? strip.offsetTop + strip.offsetHeight : 0;
+    workspace.style.setProperty("--studio-file-strip-bottom", `${bottom}px`);
+  };
+  const observer = new ResizeObserver(publish);
+  observer.observe(strip); observer.observe(workspace);
+  publish();
+  onCleanup(() => { observer.disconnect(); workspace.style.removeProperty("--studio-file-strip-bottom"); });
+}
+
 export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
   const [project, setProject] = createSignal<BrowserStudioProject | null>(null);
   const [opening, setOpening] = createSignal(false);
@@ -233,7 +247,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
                     />
                   )}
                 </Show>
-                <div class="teldra-browser-studio__file">
+                <div class="teldra-browser-studio__file" ref={reserveStripSpace}>
                   <span>Project</span>
                   <strong data-testid="browser-project-file">{ready().fileName}</strong>
                   <Show when={ready().saveMode === "download"}><span class="teldra-browser-studio__save-mode">Save downloads a copy</span></Show>

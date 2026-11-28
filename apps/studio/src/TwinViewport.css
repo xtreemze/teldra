@@ -43,9 +43,11 @@
 .teldra-twin-viewport { height: 100%; border-radius: 0; }
 .teldra-twin-viewport__canvas { height: 100%; min-height: 0; border: 0; border-radius: 0; }
 .teldra-view-controls { position: absolute; inset: 0; padding: 0; pointer-events: none; }
-.teldra-view-controls > .teldra-view-controls__bar { position: absolute; top: 3.6rem; left: .85rem; max-width: calc(100% - 10rem); pointer-events: auto; }
+/* Controls start below the project strip (and any agent/WebMCP notice in it) published by the Studio shell. */
+.teldra-view-controls { --teldra-controls-top: max(3.6rem, calc(var(--studio-file-strip-bottom, 0px) + .5rem)); }
+.teldra-view-controls > .teldra-view-controls__bar { position: absolute; top: var(--teldra-controls-top); left: .85rem; max-width: calc(100% - 10rem); pointer-events: auto; }
 .teldra-orientation { top: 3.6rem; right: .85rem; }
-.teldra-view-controls__panel { position: absolute; top: 6.8rem; left: .85rem; }
+.teldra-view-controls__panel { position: absolute; top: calc(var(--teldra-controls-top) + 3.2rem); left: .85rem; }
 .teldra-view-controls__panel--help { left: 5.8rem; }
 .teldra-view-controls__navigation > .teldra-view-controls__bar { position: absolute; bottom: 2rem; left: .85rem; pointer-events: auto; }
 .teldra-view-controls__navigation > .teldra-view-controls__bar:last-child { left: auto; right: .85rem; }
