@@ -22,13 +22,20 @@
     {
       "ecosystem": "python",
       "name": "ifcopenshell",
-      "license": "LGPL-3.0-or-later",
-      "reason": "ADR 0012: IfcOpenShell is consumed as a separate LGPL library boundary, never vendored or modified."
+      "reason": "ADR 0012: IfcOpenShell is consumed as a separate LGPL library boundary, never vendored or modified.",
+      "acceptedDeclarations": [
+        "LGPL-3.0-or-later",
+        "GNU Lesser General Public License v3 or later (LGPLv3+)"
+      ]
     }
   ],
   "missingLicense": "reject",
   "repositoryOwnedPrefixes": [
     "@teldra/",
     "teldra-"
-  ]
+  ],
+  "licenseAliases": {
+    "BSD License": "BSD-3-Clause"
+  },
+  "licenseAliasNote": "Maps non-SPDX metadata strings to the reviewed SPDX id; each alias must be justified in review."
 }

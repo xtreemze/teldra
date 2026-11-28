@@ -8,7 +8,8 @@ import {
 const h = (s) => sha256Bytes(Buffer.from(s));
 const policy = {
   allowedSpdx: ["MIT", "Apache-2.0", "MPL-2.0"],
-  exceptions: [{ ecosystem: "python", name: "ifcopenshell", license: "LGPL-3.0-or-later" }],
+  exceptions: [{ ecosystem: "python", name: "ifcopenshell", acceptedDeclarations: ["LGPL-3.0-or-later", "GNU LGPL v3+"] }],
+  licenseAliases: { "BSD License": "MIT" },
 };
 
 test("checksum manifest is sorted, deterministic and round-trips", () => {
@@ -98,4 +99,11 @@ test("repository-owned workspace packages are not third-party inventory violatio
   const rows = [{ ecosystem: "python", name: "teldra-ifc", version: "0.1.0", license: "" }];
   assert.deepEqual(evaluateLicenses(rows, owned), []);
   assert.equal(evaluateLicenses(rows, policy).length, 1);
+});
+
+test("exception accepts declared metadata variants and aliases map to SPDX", () => {
+  const ifc = { ecosystem: "python", name: "ifcopenshell", version: "0.9.0", license: "GNU LGPL v3+" };
+  assert.deepEqual(evaluateLicenses([ifc], policy), []);
+  assert.deepEqual(evaluateLicenses([{ ecosystem: "python", name: "q", version: "1", license: "BSD License" }], policy), []);
+  assert.equal(evaluateLicenses([{ ...ifc, license: "GPL-3.0" }], policy).length, 1);
 });

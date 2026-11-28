@@ -58,10 +58,12 @@ export function evaluateLicenses(rows, policy) {
   const allowed = new Set(policy.allowedSpdx);
   const violations = [];
   for (const row of rows) {
-    const license = (row.license ?? "").trim();
+    const rawLicense = (row.license ?? "").trim();
+    const license = policy.licenseAliases?.[rawLicense] ?? rawLicense;
     if ((policy.repositoryOwnedPrefixes ?? []).some((p) => row.name.startsWith(p))) continue;
     const exception = policy.exceptions.find(
-      (e) => e.ecosystem === row.ecosystem && e.name === row.name && e.license === license,
+      (e) => e.ecosystem === row.ecosystem && e.name === row.name &&
+        (e.acceptedDeclarations ?? [e.license]).includes(rawLicense),
     );
     if (exception) continue;
     if (!license || /^(unknown|unlicensed|see license)/i.test(license)) {
