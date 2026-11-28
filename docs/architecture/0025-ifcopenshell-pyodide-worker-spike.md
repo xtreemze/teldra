@@ -104,7 +104,7 @@ Run in `.github/workflows/pyodide-spike.yml` on ubuntu-latest (2 vCPU) with Play
 | Firefox | 5.3 s | 0.31 s | 127 / 143 ms | 22.44 MB |
 | WebKit | 4.2 s | 0.34 s | 129 / 142 ms | 22.45 MB |
 
-Engine differences: the Cache API is not usable in WebKit for the http test origin, so the worker degrades to network-only (reported as `cacheApi: false`; the production origin is https and must be re-checked). Playwright WebKit is a web-platform signal, not Safari certification (`quality/budgets.json`). The workflow is manual or path-triggered, not part of the required `ci.yml` jobs.
+Engine differences: in Playwright WebKit on the http test origin the second worker start re-downloaded all six wheels (Cache API gave no hits although nothing threw), so the worker silently runs network-only there; Chromium and Firefox hit the cache for every wheel. The spec requires cache hits only for Chromium and Firefox. The production origin is https and must be re-checked in WebKit/Safari before relying on the offline claim. Playwright WebKit is a web-platform signal, not Safari certification (`quality/budgets.json`). The workflow is manual or path-triggered, not part of the required `ci.yml` jobs.
 
 ## Not measured
 
