@@ -15,6 +15,7 @@ import { MobileSheetHandle, type MobileSheetDetent } from "./MobileSheetHandle";
 import { StudioIcon } from "./StudioIcon";
 import { TransformToolbar, type TransformUnavailable } from "./TransformToolbar";
 import type { StudioLiveStateController } from "./StudioLiveStateController";
+import type { StudioPhysicalControlController } from "./StudioPhysicalControlController";
 import type { StudioProjectController } from "./StudioProjectController";
 import {
   TwinViewport,
@@ -31,6 +32,7 @@ export interface StudioSelectionWorkspaceProps {
   readonly onExportRebakedScene?: () => Promise<void>;
   readonly onViewportReady?: (handle: TwinViewportHandle) => void;
   readonly liveState?: StudioLiveStateController;
+  readonly physicalControl?: StudioPhysicalControlController;
   /** Bump to make the workspace re-read controller state changed elsewhere. */
   readonly externalVersion?: () => number;
 }
@@ -843,6 +845,9 @@ export function StudioSelectionWorkspace(
                   <SelectedDeviceLiveState
                     controller={liveState()}
                     device={device()}
+                    {...(props.physicalControl === undefined
+                      ? {}
+                      : { physicalControl: props.physicalControl })}
                   />
                 )}
               </Show>

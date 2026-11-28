@@ -196,6 +196,9 @@ importers:
       '@teldra/application':
         specifier: workspace:*
         version: link:../../packages/application
+      '@teldra/control-policy':
+        specifier: workspace:*
+        version: link:../../packages/control-policy
       '@teldra/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
