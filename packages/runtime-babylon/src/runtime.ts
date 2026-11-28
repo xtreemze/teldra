@@ -28,6 +28,7 @@ import type { FurnitureMeasuredBounds } from "./furniture-bounds.js";
 import { applySceneMeshUpdate, type SceneMeshUpdateContext } from "./scene-mesh-update.js";
 import type { SceneMeshApplyResult, SceneMeshUpdate } from "@teldra/projection";
 import { createMeshBatch, type BatchPart, type MeshBatch } from "./mesh-batching.js";
+import { RendererLifecycle, planEngineInit, type RendererLifecycleEvent, type RendererState, type EngineInitFallback } from "./renderer-lifecycle.js";
 import { registerBuiltInLoaders } from "@babylonjs/loaders/dynamic";
 import {
   parseSceneManifest,
@@ -104,6 +105,16 @@ export interface BabylonTwinRuntime {
   appearance(): {texturesEnabled: boolean; lightGain: number; shadowDetail: number; floorTextureInspection: boolean; floorMinification: FloorMinificationMode};
   setAppearance(settings: {texturesEnabled?: boolean; lightGain?: number; shadowDetail?: number; floorTextureInspection?: boolean; floorMinification?: FloorMinificationMode}): void;
   load(glbUrl: string): Promise<void>;
+  /** Present when WebGPU initialization failed for an availability reason and WebGL2 was used. */
+  readonly initFallback: EngineInitFallback | null;
+  lifecycleState(): RendererState;
+  lifecycleEvents(): readonly RendererLifecycleEvent[];
+  onLifecycle(listener: (event: RendererLifecycleEvent) => void): () => void;
+  /**
+   * Synthetic loss through the real engine path (WEBGL_lose_context / WebGPU device.destroy),
+   * so Babylon's own recovery runs. Distinguished from physical loss in lifecycle events.
+   */
+  injectContextLoss(): boolean;
   projectNode(nodeKey: string): BabylonClientPoint | null;
   setSelection(canonicalId: string | null): void;
   pick(clientX: number, clientY: number): TwinRenderIdentity | null;
@@ -125,6 +136,12 @@ export interface BabylonTwinRuntimeOptions {
   forceWebGL?: boolean;
   /** Auto: reversed Z on WebGPU, standard Z on WebGL. Override to compare. */
   depthMode?: "auto" | "reverse" | "standard";
+  /** Default true. False (required-WebGPU tier): WebGPU failure or absence rejects creation. */
+  allowWebGLFallback?: boolean;
+  /** Deterministic fault injection for initialization; never set in production. */
+  injectInitFault?: "webgpu-unavailable" | "webgpu-programming" | "webgl-unavailable";
+  /** Bound on Babylon's own recovery before the runtime reports `failed`. Default 5000 ms. */
+  recoveryTimeoutMs?: number;
 }
 
 let loadersRegistered = false;
@@ -139,11 +156,13 @@ export async function createBabylonTwinRuntime(
   const identityByMesh = new WeakMap<AbstractMesh, TwinRenderIdentity>();
   const meshByNodeKey = new Map<string, AbstractMesh>();
   const meshesByCanonicalId = new Map<string, AbstractMesh[]>();
-  const { engine, backend, framebufferFormat } = await createEngine(
+  const { engine, backend, framebufferFormat, fallback: initFallback } = await createEngine(
     canvas,
     options.antialias ?? true,
     options.forceWebGL ?? false,
     options.depthMode ?? "auto",
+    options.allowWebGLFallback ?? true,
+    options.injectInitFault,
   );
   const scene = new Scene(engine);
   const instrumentation = new SceneInstrumentation(scene);
@@ -192,9 +211,49 @@ export async function createBabylonTwinRuntime(
   const viewListeners = new Set<(state: ViewState) => void>();
   const pickSubscriptions = new Set<() => void>();
   const pendingGpuProbes = new Set<() => void>();
-  let disposed = false;
-  let started = false;
-  let loading = false;
+  const lifecycle = new RendererLifecycle();
+  const isDisposed = () => lifecycle.state === "disposed";
+  let loopOn = false;
+  let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Single owner of render-loop (RAF) submission; derived only from the lifecycle. */
+  const syncLoop = () => {
+    const wanted = lifecycle.frameMode() === "loop";
+    if (wanted && !loopOn) { loopOn = true; engine.runRenderLoop(renderFrame); }
+    else if (!wanted && loopOn) { loopOn = false; engine.stopRenderLoop(); }
+  };
+  const cancelProbes = () => { for (const cancel of [...pendingGpuProbes]) cancel(); };
+  engine.onContextLostObservable.add(() => {
+    if (isDisposed()) return;
+    lifecycle.deviceLost("Context/device lost", syntheticLossPending);
+    syntheticLossPending = false;
+    syncLoop(); cancelProbes();
+    clearTimeout(recoveryTimer);
+    recoveryTimer = setTimeout(() => {
+      if (lifecycle.state === "recovering") { lifecycle.recoveryFailed("Recovery timed out"); syncLoop(); }
+    }, options.recoveryTimeoutMs ?? 5000);
+  });
+  engine.onContextRestoredObservable.add(() => {
+    if (isDisposed() || lifecycle.state !== "recovering") return;
+    clearTimeout(recoveryTimer);
+    // Babylon rebuilt GPU resources from the retained CPU-side scene projection;
+    // no pre-loss GPU handle is used. Resume only what the lifecycle permits.
+    lifecycle.recovered();
+    if ((lifecycle.state as RendererState) === "loading" && loadOutcome) settleLoad();
+    syncLoop();
+  });
+  let syntheticLossPending = false;
+  let loadOutcome: { error?: unknown } | undefined;
+  const settleLoad = () => {
+    const outcome = loadOutcome; loadOutcome = undefined;
+    if (!outcome) return;
+    if (outcome.error === undefined) lifecycle.loadSucceeded(); else lifecycle.loadFailed(outcome.error);
+  };
+  const finishLoad = (error?: unknown) => {
+    loadOutcome = error === undefined ? {} : { error };
+    // A loss during load defers the outcome until Babylon's recovery completes.
+    if (lifecycle.state === "loading") settleLoad();
+    syncLoop();
+  };
   const frameSamples: number[] = [];
   const renderFrame = () => {
     const start = performance.now();
@@ -447,7 +506,7 @@ export async function createBabylonTwinRuntime(
       furniture.assertAffineProjectable(canonicalId, canonicalDelta);
     },
     applySceneMeshUpdate(update, revision) {
-      if (disposed || loading) return { ok: false, error: new Error("Viewport is not ready for a mesh update.") };
+      if (lifecycle.state !== "ready" && lifecycle.state !== "stopped") return { ok: false, error: new Error("Viewport is not ready for a mesh update.") };
       const context: SceneMeshUpdateContext = {
         scene, manifestByNodeKey, identityByMesh, meshByNodeKey, meshesByCanonicalId, batchByPart,
         sourceHiddenMeshes, layers, renderMeshes, physicalMeshes,
@@ -618,11 +677,11 @@ export async function createBabylonTwinRuntime(
       fitCamera(defaultCamera, physicalMeshes);
     },
     async load(glbUrl: string): Promise<void> {
-      if (disposed) throw new Error("Cannot load a disposed Babylon runtime.");
+      if (isDisposed()) throw new Error("Cannot load a disposed Babylon runtime.");
       loadGate.begin();
-      for (const cancel of pendingGpuProbes) cancel();
-      loading = true;
-      if (started) engine.stopRenderLoop();
+      cancelProbes();
+      lifecycle.beginLoad();
+      syncLoop();
       let container: Awaited<ReturnType<typeof LoadAssetContainerAsync>> | undefined;
       const stagedMaterials = new Map<Material, Material>();
       const stagedHidden = new Set<AbstractMesh>();
@@ -638,7 +697,7 @@ export async function createBabylonTwinRuntime(
               pluginExtension: ".glb",
             })
           : await LoadAssetContainerAsync(glbUrl, scene);
-        if (disposed) {
+        if (isDisposed()) {
           throw new Error("Cannot load a disposed Babylon runtime.");
         }
         const meshes = container.meshes.filter(
@@ -725,15 +784,17 @@ export async function createBabylonTwinRuntime(
         container.addAllToScene();
         if(hasSourceLighting)assignSourceLights(scene,physical);
         await scene.whenReadyAsync();
-        if (disposed) throw new Error("Cannot complete loading a disposed Babylon runtime.");
+        if (isDisposed()) throw new Error("Cannot complete loading a disposed Babylon runtime.");
         if (defaultCamera && physical.length) fitCamera(defaultCamera, physical);
         // This warm-up render is outside Babylon's RAF loop. Submit it in the
         // same browser task that acquires the WebGPU swapchain texture. Leaving
         // it queued until the first RAF expires that texture and invalidates the
         // shared upload/render submission, including all initial image mipmaps.
-        engine.beginFrame();
-        try { renderFrame(); }
-        finally { engine.endFrame(); }
+        if (lifecycle.mayRenderImmediate()) {
+          engine.beginFrame();
+          try { renderFrame(); }
+          finally { engine.endFrame(); }
+        }
         // Publish only after validation, readiness, and the initial frame succeed.
         layers = stagedLayers;
         renderMeshes = meshes;
@@ -772,13 +833,14 @@ export async function createBabylonTwinRuntime(
           previewLight = undefined;
           lightingProfile = "sh3d-preview-v1";
         }
+        finishLoad();
       } catch (error) {
         for (const batch of stagedBatches) batch.mesh.dispose(false, false);
         container?.dispose();
         for (const [source, projected] of stagedMaterials) {
           if (source !== projected) projected.dispose(false, false);
         }
-        if (!disposed) {
+        if (!isDisposed()) {
           previewLight?.setEnabled(true);
           shadowDetail = 0;
           applyPreviewShadowDetail(scene, 0);
@@ -786,14 +848,33 @@ export async function createBabylonTwinRuntime(
           scene.ambientColor = initialAmbient;
           scene.clearColor = initialClear;
         }
+        finishLoad(error ?? new Error("Load failed"));
         throw error;
       } finally {
-        loading = false;
         loadGate.finish();
-        if (started && !disposed) engine.runRenderLoop(renderFrame);
       }
     },
 
+    initFallback,
+    lifecycleState: () => lifecycle.state,
+    lifecycleEvents: () => lifecycle.events,
+    onLifecycle: listener => lifecycle.subscribe(listener),
+    injectContextLoss(): boolean {
+      if (isDisposed() || lifecycle.state === "recovering") return false;
+      syntheticLossPending = true;
+      const loss = (engine as unknown as { _gl?: WebGLRenderingContext | WebGL2RenderingContext })._gl
+        ?.getExtension("WEBGL_lose_context");
+      if (loss) {
+        loss.loseContext();
+        // Restore on a later task so the loss is observable, as a real browser restore would be.
+        setTimeout(() => { if (!isDisposed()) loss.restoreContext(); }, 50);
+        return true;
+      }
+      const device = (engine as unknown as { _device?: { destroy(): void } })._device;
+      if (device) { device.destroy(); return true; }
+      syntheticLossPending = false;
+      return false;
+    },
     projectNode(nodeKey: string): BabylonClientPoint | null {
       return projectNodeToClient(nodeKey);
     },
@@ -819,7 +900,7 @@ export async function createBabylonTwinRuntime(
       const unavailable = (reason: string): GpuFloorInspection => ({
         framebufferRgb:null, framebufferError:reason, textureSize:null, mips:[],
       });
-      if (disposed || !started || loading) return Promise.resolve(unavailable("Viewport is not rendering"));
+      if (lifecycle.frameMode() !== "loop") return Promise.resolve(unavailable("Viewport is not rendering"));
       // Capture the CPU hit and initiate framebuffer readback in one completed
       // scene frame. Never repick after awaiting a GPU result from an older pose.
       return new Promise(resolve => {
@@ -866,10 +947,10 @@ export async function createBabylonTwinRuntime(
             } catch (reason) {
               framebufferError = reason instanceof Error ? reason.message.slice(0,240) : "Framebuffer readback unsupported";
             }
-            if (finished || disposed) return;
+            if (finished || isDisposed()) return;
             const levels = texture ? await inspectGpuMips(texture, uv)
               : {textureSize:null,mips:[]};
-            finish(disposed ? unavailable("Runtime disposed during GPU readback")
+            finish(isDisposed() ? unavailable("Runtime disposed during GPU readback")
               : {framebufferRgb,framebufferError,...levels,surface,capture});
           })().catch(reason => finish(unavailable(reason instanceof Error ? reason.message.slice(0,240) : "GPU capture unavailable")));
         });
@@ -907,16 +988,16 @@ export async function createBabylonTwinRuntime(
     },
 
     start(): void {
-      if (disposed || started) return;
-      started = true;
-      if (!loading) engine.runRenderLoop(renderFrame);
+      if (isDisposed()) return;
+      lifecycle.start();
+      syncLoop();
       normalizeCanvasTabOrder();
     },
 
     stop(): void {
-      started = false;
-      engine.stopRenderLoop();
-      for (const cancel of pendingGpuProbes) cancel();
+      lifecycle.stop();
+      syncLoop();
+      cancelProbes();
     },
 
     resize(): void {
@@ -924,9 +1005,11 @@ export async function createBabylonTwinRuntime(
     },
 
     dispose(): void {
-      if (disposed) return;
-      disposed = true;
-      for (const cancel of pendingGpuProbes) cancel();
+      if (isDisposed()) return;
+      clearTimeout(recoveryTimer);
+      lifecycle.dispose();
+      syncLoop();
+      cancelProbes();
       for (const unsubscribe of pickSubscriptions) unsubscribe();
       viewListeners.clear();
       tabIndexObserver.disconnect();
@@ -947,32 +1030,33 @@ async function createEngine(
   antialias: boolean,
   forceWebGL: boolean,
   depthMode: "auto" | "reverse" | "standard",
-): Promise<{ engine: AbstractEngine; backend: BabylonBackend; framebufferFormat: string }> {
+  allowFallback: boolean,
+  fault?: BabylonTwinRuntimeOptions["injectInitFault"],
+): Promise<{ engine: AbstractEngine; backend: BabylonBackend; framebufferFormat: string; fallback: EngineInitFallback | null }> {
   if (!["auto", "reverse", "standard"].includes(depthMode)) throw new Error("Invalid depth mode.");
-  if (!forceWebGL && await WebGPUEngine.IsSupportedAsync) {
-    const colorFormat = navigator.gpu.getPreferredCanvasFormat();
-    const engine = new WebGPUEngine(canvas, {
-      antialias,
-      adaptToDeviceRatio: true,
-      swapChainFormat: colorFormat,
-    });
-    await engine.initAsync();
-    // Reverse Z provides much better far-depth precision on mobile WebGPU.
-    // Must be configured before scene/camera creation.
-    engine.useReverseDepthBuffer = depthMode !== "standard";
-
-    return {
-      engine,
-      backend: "webgpu",
-      framebufferFormat: colorFormat,
-    };
-  }
-
-  const engine = new Engine(canvas, antialias, {
-    adaptToDeviceRatio: true,
+  // An injected WebGPU fault is attempted even where WebGPU is absent, so the policy is testable anywhere.
+  const supported = forceWebGL ? false : (fault?.startsWith("webgpu") === true || await WebGPUEngine.IsSupportedAsync);
+  const plan = await planEngineInit<{ engine: AbstractEngine; framebufferFormat: string }>({
+    forceWebGL, webgpuSupported: supported, allowFallback,
+    create: async backend => {
+      if (backend === "webgpu") {
+        if (fault === "webgpu-unavailable") throw new Error("Failed to request WebGPU adapter (injected)");
+        if (fault === "webgpu-programming") throw new TypeError("Injected programming error");
+        const colorFormat = navigator.gpu.getPreferredCanvasFormat();
+        const engine = new WebGPUEngine(canvas, { antialias, adaptToDeviceRatio: true, swapChainFormat: colorFormat });
+        try { await engine.initAsync(); } catch (error) { engine.dispose(); throw error; }
+        // Reverse Z provides much better far-depth precision on mobile WebGPU.
+        // Must be configured before scene/camera creation.
+        engine.useReverseDepthBuffer = depthMode !== "standard";
+        return { engine, framebufferFormat: colorFormat };
+      }
+      if (fault === "webgl-unavailable") throw new Error("WebGL2 unavailable (injected)");
+      const engine = new Engine(canvas, antialias, { adaptToDeviceRatio: true });
+      engine.useReverseDepthBuffer = depthMode === "reverse";
+      return { engine, framebufferFormat: "rgba8" };
+    },
   });
-  engine.useReverseDepthBuffer = depthMode === "reverse";
-  return {engine, backend: "webgl", framebufferFormat: "rgba8"};
+  return { engine: plan.engine.engine, backend: plan.backend, framebufferFormat: plan.engine.framebufferFormat, fallback: plan.fallback };
 }
 
 function ensureLoadersRegistered(): void {

@@ -19,3 +19,4 @@ export type { SurfaceProbe } from "./surface-probe.js";
 export type { FurnitureWorldPose, FurniturePlacement, FurnitureEditSession, ScenePlacement } from "./furniture-gizmo.js";
 export type { FurnitureMeasuredBounds } from "./furniture-bounds.js";
 export { applySceneMeshUpdate, SceneMeshUpdateUnsupportedError, type SceneMeshUpdateContext } from "./scene-mesh-update.js";
+export { RendererLifecycle, classifyEngineInitFailure, planEngineInit, type RendererState, type RendererLifecycleEvent, type EngineInitFallback } from "./renderer-lifecycle.js";
