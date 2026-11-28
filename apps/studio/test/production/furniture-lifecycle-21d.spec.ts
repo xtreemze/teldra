@@ -12,7 +12,7 @@ test("21D: duplicate, move, delete, undo/redo, save and reopen real furniture wi
   finally{const line=`21D phase ${name}: ${Date.now()-start} ms`;console.log(line)}
  });
  await phase("open",async()=>{
-  await page.goto("./");
+  await page.goto("./?e2e=1");
   await expect(page.getByTestId("viewport-status")).toHaveText("ready",{timeout:150000});
  });
  const objects=page.getByRole("list",{name:"Building objects",exact:true});
@@ -112,7 +112,7 @@ test("21D: duplicate, move, delete, undo/redo, save and reopen real furniture wi
 const percentile=(values:number[],p:number)=>{const s=[...values].sort((a,b)=>a-b);return s[Math.min(s.length-1,Math.ceil(p*s.length)-1)]!;};
 test("21D: incremental scene regeneration timing (cold and warm, >=10 runs each of duplicate, undo, delete, restore)",async({page})=>{
  test.setTimeout(600000);
- await page.goto("./");
+ await page.goto("./?e2e=1");
  await expect(page.getByTestId("viewport-status")).toHaveText("ready",{timeout:150000});
  const objects=page.getByRole("list",{name:"Building objects",exact:true});
  await objects.getByRole("button",{name:/ furniture$/}).first().click();
