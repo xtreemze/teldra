@@ -85,6 +85,9 @@ def convert(
         "mappedSourceIdentities": len(canonical),
         "renderableSourceIdentities": len(renderable),
         "lossReport": [dict(entry) for entry in imported.loss_report],
+        "lossSummary": _loss_summary(imported.loss_report),
+        # Flipped to True below when the original archive is packaged.
+        "sourceRetained": False,
         "bim": dict(imported.bim_summary),
         "warnings": list(imported.warnings)
         + [
@@ -180,6 +183,7 @@ def convert(
             report["visualProducer"] = receipt
             # Keep every original source record and embedded asset recoverable.
             (staging / "source.sh3d").write_bytes(source.read_bytes())
+            report["sourceRetained"] = True
         twin = {
             "schemaVersion": "0.1.0",
             "building": {
@@ -222,6 +226,17 @@ def convert(
         with destination.open("xb") as output:
             output.write(package.read_bytes())
     return report
+
+
+def _loss_summary(loss_report) -> dict[str, int]:
+    """Distinct lost paths per contract status; ``unclassified`` is a subset of ``unsupported``."""
+
+    summary = {"preserved-in-source-only": 0, "unsupported": 0, "unclassified": 0}
+    for entry in loss_report:
+        summary[entry["status"]] += 1
+        if not entry["classified"]:
+            summary["unclassified"] += 1
+    return summary
 
 
 def _json(value: dict) -> bytes:

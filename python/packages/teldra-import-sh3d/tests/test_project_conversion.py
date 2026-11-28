@@ -73,3 +73,26 @@ def test_visual_export_receipt_must_match_original_source(tmp_path) -> None:
     with pytest.raises(ValueError, match="does not match"):
         convert(source, destination, visual_export=visual)
     assert not destination.exists()
+
+
+def test_import_report_summarises_loss_by_status_and_flags_source_retention(tmp_path) -> None:
+    source = tmp_path / "lossy.sh3d"
+    xml = (ROOT / "fixtures/sh3d/golden-home/Home.xml").read_text()
+    xml = xml.replace(
+        "</home>",
+        "<label id='l' level='level0' x='0' y='0' text='hi'/><futureThing/></home>",
+    )
+    with ZipFile(source, "w") as archive:
+        archive.writestr("Home.xml", xml)
+
+    report = convert(source, tmp_path / "lossy.teldra")
+
+    entries = {entry["path"]: entry for entry in report["lossReport"]}
+    assert entries["label"]["status"] == "unsupported"
+    assert entries["label"]["classified"] is True
+    assert entries["futureThing"]["classified"] is False
+    summary = report["lossSummary"]
+    assert summary["unsupported"] >= 2
+    assert summary["unclassified"] == 1
+    assert set(summary) == {"preserved-in-source-only", "unsupported", "unclassified"}
+    assert report["sourceRetained"] is False

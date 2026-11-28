@@ -131,11 +131,15 @@ class Sh3dLossEntry:
 
     ``path`` is the XML tag for elements and ``tag@attribute`` for attributes.
     Everything in the source that is not modelled appears here: nothing is silent.
+    ``status`` follows the completeness contract (contract.py); ``classified`` is
+    False when the contract has never seen the path.
     """
 
     path: str
     kind: Literal["element", "attribute"]
     count: int
+    status: Literal["preserved-in-source-only", "unsupported"] = "unsupported"
+    classified: bool = True
 
 
 @dataclass(frozen=True, slots=True)

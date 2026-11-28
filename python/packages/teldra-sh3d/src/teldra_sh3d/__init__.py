@@ -1,3 +1,9 @@
+from .contract import (
+    COVERAGE_STATUSES,
+    MODELLED_ATTRIBUTES,
+    Sh3dCoverage,
+    contract_status,
+)
 from .model import (
     Sh3dCamera,
     Sh3dFurniture,
@@ -12,9 +18,14 @@ from .model import (
     Sh3dWall,
     Sh3dWallBinding,
 )
-from .parser import Sh3dFormatError, load_sh3d, parse_home_xml
+from .parser import Sh3dFormatError, load_sh3d, parse_home_xml, unclassified_paths
 
 __all__ = [
+    "COVERAGE_STATUSES",
+    "MODELLED_ATTRIBUTES",
+    "Sh3dCoverage",
+    "contract_status",
+    "unclassified_paths",
     "Sh3dCamera",
     "Sh3dFormatError",
     "Sh3dFurniture",

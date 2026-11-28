@@ -84,7 +84,9 @@ class MemoryFileHandle implements BrowserTeldraFileHandle {
   }
 }
 
-async function makeGoldenArchive(): Promise<{
+async function makeGoldenArchive(
+  extraEntries: readonly TeldraArchiveEntry[] = [],
+): Promise<{
   readonly handle: MemoryFileHandle;
   readonly buildingBytes: Uint8Array;
 }> {
@@ -120,6 +122,7 @@ async function makeGoldenArchive(): Promise<{
       path: "assets/source/readme.txt",
       bytes: encoder.encode("preserve me"),
     },
+    ...extraEntries,
   ];
 
   return {
@@ -431,6 +434,36 @@ describe("browser .teldra project workflow", () => {
         new RecordingAssetUrlFactory(),
       ),
     ).rejects.toThrow("Scene GLB");
+  });
+
+  it("surfaces the SH3D import loss report as a diagnostic event (#164)", async () => {
+    const report = {
+      sourceRetained: false,
+      lossReport: [
+        { path: "sash", kind: "element", count: 16, status: "unsupported", classified: true },
+        { path: "baseboard", kind: "element", count: 75, status: "preserved-in-source-only", classified: true },
+      ],
+    };
+    const { handle } = await makeGoldenArchive([
+      { path: "import-report.json", bytes: new TextEncoder().encode(JSON.stringify(report)) },
+    ]);
+    const project = await openBrowserTeldraProject(handle, "loss:owner", new MemoryRecoveryStore(), new RecordingAssetUrlFactory());
+
+    expect(project.importDiagnostics).toHaveLength(1);
+    expect(project.importDiagnostics?.[0]).toMatchObject({
+      subsystem: "sh3d-import",
+      code: "sh3d.import.loss",
+      level: "warn",
+    });
+    expect(project.importDiagnostics?.[0]?.fields.unsupportedPaths?.value).toEqual(["sash"]);
+    await project.close();
+  });
+
+  it("reports no import diagnostics for projects without a loss report", async () => {
+    const { handle } = await makeGoldenArchive();
+    const project = await openBrowserTeldraProject(handle, "loss:none", new MemoryRecoveryStore(), new RecordingAssetUrlFactory());
+    expect(project.importDiagnostics ?? []).toEqual([]);
+    await project.close();
   });
 
   it("keeps projects without render cache editable without creating an asset URL", async () => {

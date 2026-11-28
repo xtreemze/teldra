@@ -19,6 +19,7 @@
   "dependencies": {
     "@teldra/application": "workspace:*",
     "@teldra/design-tokens": "workspace:*",
+    "@teldra/diagnostics": "workspace:*",
     "@teldra/domain": "workspace:*",
     "@teldra/furniture-catalog": "workspace:*",
     "@teldra/project-format": "workspace:*",

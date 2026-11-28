@@ -323,7 +323,13 @@ def import_home_to_ifc(
         cameras=home.cameras,
         warnings=tuple(warnings),
         loss_report=tuple(
-            {"path": entry.path, "kind": entry.kind, "count": entry.count}
+            {
+                "path": entry.path,
+                "kind": entry.kind,
+                "count": entry.count,
+                "status": entry.status,
+                "classified": entry.classified,
+            }
             for entry in home.loss_entries
         ),
         bim_summary=MappingProxyType(summary.as_mapping(model)),
