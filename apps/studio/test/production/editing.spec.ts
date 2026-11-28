@@ -428,15 +428,15 @@ test("furniture lifecycle: select, duplicate, move, apply, delete, undo, redo, s
  expect(errors).toEqual([]);
 });
 
-test("deleting a device-bound fixture is vetoed with an explicit reason and changes nothing", async ({page}) => {
+test("a device-bound fixture cannot be deleted by keyboard either: the veto is explained and nothing changes", async ({page}) => {
  await page.goto("./?demo=sample");await page.getByRole("button",{name:"Try demo",exact:true}).click();
  await expect(page.getByTestId("viewport-status")).toHaveText("ready");
  const objects=page.getByRole("list",{name:"Building objects",exact:true});
  await objects.getByRole("button",{name:/lamp/i}).first().click();
- const tools=page.getByRole("toolbar",{name:"Transform tools",exact:true});
- await tools.getByRole("button",{name:"Delete",exact:true}).click();
- await page.getByRole("alertdialog",{name:"Confirm delete"}).getByRole("button",{name:/^Delete /}).click();
- await expect(page.getByRole("alert").filter({hasText:"attached to it"}).first()).toBeVisible();
+ await page.getByTestId("twin-canvas").focus();
+ await page.keyboard.press("Delete");
+ await expect(page.getByRole("alertdialog")).toHaveCount(0);
+ await expect(page.getByTestId("transform-shortcut-status")).toContainText("attached to it");
  await expect(page.getByRole("button",{name:"Save project",exact:true})).toBeDisabled();
 });
 

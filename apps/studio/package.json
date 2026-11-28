@@ -20,6 +20,7 @@
     "@teldra/application": "workspace:*",
     "@teldra/design-tokens": "workspace:*",
     "@teldra/domain": "workspace:*",
+    "@teldra/furniture-catalog": "workspace:*",
     "@teldra/project-format": "workspace:*",
     "@teldra/projection": "workspace:*",
     "@teldra/runtime-babylon": "workspace:*",

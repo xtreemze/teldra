@@ -11,8 +11,8 @@ export interface TransformUnavailable {
 }
 
 export interface TransformToolbarProps {
-  /** Name of the selected object. */
-  readonly selectionLabel: string;
+  /** Name of the selected object; absent when nothing is selected. */
+  readonly selectionLabel?: string | undefined;
   /** Present when the selection cannot be transformed; tools are then disabled and explained. */
   readonly unavailable?: TransformUnavailable | undefined;
   /** The active edit mode while a transform session is open; null/undefined before one starts. */
@@ -25,6 +25,13 @@ export interface TransformToolbarProps {
   /** Object lifecycle actions; omitted when the host cannot duplicate/delete the selection. */
   readonly onDuplicate?: (() => void) | undefined;
   readonly onDelete?: (() => void) | undefined;
+  /** Set when Delete is refused by a dependency check; shown to the user instead of a silent disabled button. */
+  readonly deleteBlockedReason?: string | undefined;
+  /** Set while lifecycle actions are paused (active transform, busy); names what to do. */
+  readonly lifecyclePausedReason?: string | undefined;
+  /** Opens the catalog. Omitted when the host cannot add objects at all. */
+  readonly onAdd?: (() => void) | undefined;
+  readonly addBlockedReason?: string | undefined;
 }
 
 const TOOLS: ReadonlyArray<{ mode: TransformToolbarMode; label: string; icon: "move" | "rotate" | "scale"; key: string; hint: string }> = [
@@ -38,6 +45,8 @@ export function TransformToolbar(props: TransformToolbarProps) {
   const blocked = () => props.unavailable !== undefined;
   const disabled = (mode: TransformToolbarMode) =>
     blocked() || props.ready === false || (mode === "scale" && props.scale?.supported === false);
+  const lifecycleDisabled = () => blocked() || props.ready === false || props.lifecyclePausedReason !== undefined;
+  const lifecycleTitle = (hint: string) => props.unavailable?.reason ?? props.lifecyclePausedReason ?? hint;
   const title = (tool: (typeof TOOLS)[number]) => {
     if (props.unavailable) return props.unavailable.reason;
     if (props.ready === false) return "3D scene is still loading";
@@ -47,7 +56,7 @@ export function TransformToolbar(props: TransformToolbarProps) {
   return (
     <div class="teldra-transform-toolbar" data-unavailable={blocked() ? "true" : undefined}>
       <div role="toolbar" aria-label="Transform tools" aria-describedby={blocked() ? "teldra-transform-unavailable" : undefined}>
-        <span class="teldra-transform-toolbar__target">{props.selectionLabel}</span>
+        <span class="teldra-transform-toolbar__target">{props.selectionLabel ?? "No selection"}</span>
         <For each={TOOLS}>{tool =>
           <button type="button" aria-keyshortcuts={tool.key} title={title(tool)} disabled={disabled(tool.mode)}
             aria-pressed={props.activeMode === tool.mode} onClick={() => props.onSelectMode(tool.mode)}>
@@ -55,18 +64,40 @@ export function TransformToolbar(props: TransformToolbarProps) {
           </button>}
         </For>
         <Show when={props.onDuplicate}>{run =>
-          <button type="button" aria-keyshortcuts="Shift+D" disabled={blocked() || props.ready === false}
-            title={props.unavailable?.reason ?? "Copy this object with a new identity, then move it (Shift+D)"} onClick={() => run()()}>Duplicate</button>}
+          <button type="button" aria-keyshortcuts="Shift+D" disabled={lifecycleDisabled()}
+            title={lifecycleTitle("Copy this object with a new identity, then move it (Shift+D)")} onClick={() => run()()}>Duplicate</button>}
         </Show>
         <Show when={props.onDelete}>{run =>
-          <button type="button" aria-keyshortcuts="X Delete" disabled={blocked() || props.ready === false}
-            title={props.unavailable?.reason ?? "Delete this object from the IFC after confirmation (X or Delete)"} onClick={() => run()()}>Delete</button>}
+          <button type="button" aria-keyshortcuts="X Delete" disabled={lifecycleDisabled() || props.deleteBlockedReason !== undefined}
+            title={props.deleteBlockedReason ?? lifecycleTitle("Delete this object from the IFC after confirmation (X or Delete)")} onClick={() => run()()}>Delete</button>}
+        </Show>
+        <Show when={props.onAdd}>{run =>
+          <button type="button" disabled={props.addBlockedReason !== undefined || props.ready === false} aria-haspopup="dialog"
+            title={props.addBlockedReason ?? "Add a catalog object to the IFC building, then move it"} onClick={() => run()()}>Add object</button>}
         </Show>
       </div>
       <Show when={props.unavailable}>{info =>
         <p id="teldra-transform-unavailable" class="teldra-transform-toolbar__reason" role="status" data-testid="transform-unavailable-reason">
           {info().reason} <strong>Workaround:</strong> {info().workaround}
         </p>}
+      </Show>
+      <Show when={!props.unavailable && props.deleteBlockedReason}>{reason =>
+        <p class="teldra-transform-toolbar__reason" role="status" data-testid="lifecycle-blocked-reason">
+          <strong>Delete unavailable:</strong> {reason()}
+        </p>}
+      </Show>
+      <Show when={!props.unavailable && props.lifecyclePausedReason}>{reason =>
+        <p class="teldra-transform-toolbar__reason" role="status" data-testid="lifecycle-paused-reason">{reason()}</p>}
+      </Show>
+      <Show when={props.addBlockedReason}>{reason =>
+        <p class="teldra-transform-toolbar__reason" role="status" data-testid="add-blocked-reason">
+          <strong>Add object unavailable:</strong> {reason()}
+        </p>}
+      </Show>
+      <Show when={!props.unavailable && props.activeMode && props.scale?.supported === false}>
+        <p class="teldra-transform-toolbar__reason" role="status" data-testid="scale-unavailable-reason">
+          <strong>Scale unavailable:</strong> {props.scale?.supported === false ? props.scale.reason : ""}
+        </p>
       </Show>
     </div>
   );

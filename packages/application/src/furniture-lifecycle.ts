@@ -53,3 +53,12 @@ export function ifcGlobalIdFromBytes(bytes: Uint8Array): string {
   for (let shift = 120n; shift >= 0n; shift -= 6n) text += IFC_BASE64[Number((value >> shift) & 63n)]!;
   return text;
 }
+
+/** Stable, unique canonical id for a catalog insertion: `catalog-box-chair` -> `catalog-box-chair-2`. */
+export function nextCatalogFurnitureId(itemId: string, existing: Iterable<string>): string {
+  const taken = new Set(existing);
+  const base = `catalog-${itemId}`;
+  let candidate = base;
+  for (let n = 2; taken.has(candidate); n++) candidate = `${base}-${n}`;
+  return candidate;
+}

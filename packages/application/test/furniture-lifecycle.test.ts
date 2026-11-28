@@ -3,7 +3,7 @@ import goldenTwin from "../../../fixtures/projects/golden-home/twin.json";
 import type { TwinProject } from "@teldra/domain";
 import {
   IfcFurnitureEditor, TwinEditor, FurnitureRemovalVetoError, assertFurnitureRemovable,
-  nextFurnitureCopyId, ifcGlobalIdFromBytes, type IfcFurnitureAdapter, type FurnitureWorldPose,
+  nextFurnitureCopyId, nextCatalogFurnitureId, ifcGlobalIdFromBytes, type IfcFurnitureAdapter, type FurnitureWorldPose,
 } from "../src/index.js";
 
 // A tiny JSON "IFC" proves the application contract without web-ifc: bytes are the only state.
@@ -154,5 +154,12 @@ describe("lifecycle identity helpers", () => {
     expect(id).toMatch(/^[0-3][0-9A-Za-z_$]{21}$/);
     expect(ifcGlobalIdFromBytes(new Uint8Array(16))).toBe("0".repeat(22));
     expect(() => ifcGlobalIdFromBytes(new Uint8Array(15))).toThrow();
+  });
+});
+
+describe("nextCatalogFurnitureId", () => {
+  it("is stable and unique per catalog item", () => {
+    expect(nextCatalogFurnitureId("box-chair", [])).toBe("catalog-box-chair");
+    expect(nextCatalogFurnitureId("box-chair", ["catalog-box-chair", "catalog-box-chair-2"])).toBe("catalog-box-chair-3");
   });
 });

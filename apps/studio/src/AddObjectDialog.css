@@ -1,0 +1,11 @@
+.teldra-add-object { position: fixed; z-index: 40; inset-block-start: 50%; inset-inline-start: 50%; transform: translate(-50%, -50%);
+  inline-size: min(28rem, calc(100vw - 2rem)); max-block-size: calc(100dvh - 2rem); overflow: auto; padding: 1rem;
+  border: 1px solid #546d7d; border-radius: .6rem; background: #15232df5; color: #e7edf4; box-shadow: 0 8px 32px #0006; }
+.teldra-add-object h2 { margin: 0 0 .4rem; font-size: 1.05rem; }
+.teldra-add-object h3 { margin: .8rem 0 .3rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: #a8b5c4; }
+.teldra-add-object p { margin: 0 0 .4rem; font-size: .8rem; color: #c3cfdb; }
+.teldra-add-object__blocked { color: #ffd2c9 !important; }
+.teldra-add-object ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.teldra-add-object li button { inline-size: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; min-block-size: 2.75rem; text-align: start; }
+.teldra-add-object li button small { color: #a8b5c4; font-size: .72rem; }
+.teldra-add-object > button:last-child { margin-block-start: .8rem; min-block-size: 2.75rem; }
