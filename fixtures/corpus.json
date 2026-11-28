@@ -123,6 +123,21 @@
         "Multipolygon relation outers made of several member ways assemble into one ring.",
         "Fixture is synthetic: no address, name or real-world location data; it is evidence for provisional placement only, never a verified site."
       ]
+    },
+    {
+      "id": "compat-format-versions",
+      "paths": [
+        "fixtures/compat/README.md",
+        "fixtures/compat/legacy-twin-0.0.1.json",
+        "fixtures/compat/future-twin-9.0.0.json"
+      ],
+      "provenance": "Hand-authored by editing the golden-home twin: schemaVersion changed and one field renamed (legacy) or one unknown field added (future). No real user data.",
+      "license": "repository-owned-test-fixture; distribution follows repository license policy",
+      "invariants": [
+        "Older twin documents migrate only through an explicitly registered step and keep every canonical id and IFC GlobalId.",
+        "Unregistered older versions and newer-than-supported versions fail with a typed ProjectFormatError and are never partially loaded.",
+        "Persistence fault-injection tests prove failed saves, truncated archives and corrupt primaries never lose the last valid canonical project."
+      ]
     }
   ]
 }

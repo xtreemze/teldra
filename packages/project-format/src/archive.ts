@@ -328,7 +328,8 @@ export function decodeStoredZip(bytes: Uint8Array): readonly TeldraArchiveEntry[
       nameLength + extraLength + commentLengthEntry,
       "central directory variable data",
     );
-    const path = decoder.decode(
+    const path = decodeEntryName(
+      decoder,
       bytes.subarray(offset + 46, offset + 46 + nameLength),
     );
     validateEntryPath(path);
@@ -485,7 +486,7 @@ async function decodePortableZip(
     if ((flags & UTF8_FLAG) === 0 && nameBytes.some((value) => value >= 0x80)) {
       throw new TeldraArchiveError("Non-UTF-8 ZIP filenames are not supported.");
     }
-    const path = decoder.decode(nameBytes);
+    const path = decodeEntryName(decoder, nameBytes);
     validateEntryPath(path);
     if (paths.has(path)) {
       throw new TeldraArchiveError(`Duplicate ZIP entry path "${path}".`);
@@ -515,7 +516,8 @@ async function decodePortableZip(
       localNameLength + localExtraLength,
       `entry "${path}" local metadata`,
     );
-    const localPath = decoder.decode(
+    const localPath = decodeEntryName(
+      decoder,
       bytes.subarray(localOffset + 30, localOffset + 30 + localNameLength),
     );
     if (localPath !== path) {
@@ -702,6 +704,14 @@ function validateManifestPaths(manifest: TeldraProjectManifest): void {
       );
     }
     paths.add(artifact.path);
+  }
+}
+
+function decodeEntryName(decoder: TextDecoder, bytes: Uint8Array): string {
+  try {
+    return decoder.decode(bytes);
+  } catch (error) {
+    throw new TeldraArchiveError("ZIP entry name is not valid UTF-8.", { cause: error });
   }
 }
 
