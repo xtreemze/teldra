@@ -5,6 +5,7 @@ from re import fullmatch
 from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
 
+from .contract import MODELLED_ATTRIBUTES, contract_status, inventory_paths
 from .model import (
     Sh3dCamera,
     Sh3dFurniture,
@@ -22,83 +23,6 @@ from .model import (
 
 CENTIMETRES_TO_METRES = 0.01
 MAX_HOME_XML_BYTES = 16 * 1024 * 1024
-
-_FURNITURE_ATTRIBUTES = frozenset(
-    {
-        "id",
-        "name",
-        "level",
-        "x",
-        "y",
-        "elevation",
-        "width",
-        "depth",
-        "height",
-        "angle",
-        "model",
-        "visible",
-        "modelMirrored",
-    }
-)
-
-# Semantic completeness contract (#164): the exact tags and attributes the parser
-# reads. Anything else present in Home.xml is reported as a loss, never dropped
-# silently. Keep in lockstep with the _parse_* functions below.
-_MODELLED_ATTRIBUTES: dict[str, frozenset[str]] = {
-    "home": frozenset({"version", "name", "wallHeight"}),
-    "environment": frozenset({"lightColor", "skyColor"}),
-    "level": frozenset(
-        {
-            "id",
-            "name",
-            "elevation",
-            "floorThickness",
-            "height",
-            "elevationIndex",
-            "visible",
-            "viewable",
-        }
-    ),
-    "pieceOfFurniture": _FURNITURE_ATTRIBUTES,
-    "shelfUnit": _FURNITURE_ATTRIBUTES,
-    "light": _FURNITURE_ATTRIBUTES | {"power"},
-    "doorOrWindow": _FURNITURE_ATTRIBUTES
-    | {
-        "wallThickness",
-        "wallDistance",
-        "wallWidth",
-        "wallLeft",
-        "wallHeight",
-        "wallTop",
-        "boundToWall",
-    },
-    "material": frozenset({"name", "key", "color", "shininess"}),
-    "lightSource": frozenset({"x", "y", "z", "color", "diameter"}),
-    "wall": frozenset(
-        {
-            "id",
-            "level",
-            "wallAtStart",
-            "wallAtEnd",
-            "xStart",
-            "yStart",
-            "xEnd",
-            "yEnd",
-            "thickness",
-            "height",
-            "heightAtEnd",
-            "arcExtent",
-        }
-    ),
-    "room": frozenset({"id", "level", "name", "floorVisible", "ceilingVisible"}),
-    "point": frozenset({"x", "y"}),
-    "camera": frozenset(
-        {"id", "name", "lens", "x", "y", "z", "yaw", "pitch", "fieldOfView", "attribute", "time"}
-    ),
-    "observerCamera": frozenset(
-        {"id", "name", "lens", "x", "y", "z", "yaw", "pitch", "fieldOfView", "attribute", "time"}
-    ),
-}
 
 
 class Sh3dFormatError(ValueError):
@@ -191,27 +115,32 @@ def parse_home_xml(payload: bytes | str) -> Sh3dHome:
 
 
 def _classify_losses(root: ElementTree.Element) -> tuple[Sh3dLossEntry, ...]:
-    """Count every element/attribute outside the modelled contract."""
+    """Report every element/attribute outside the modelled contract."""
 
-    elements: dict[str, int] = {}
-    attributes: dict[str, int] = {}
-    for node in root.iter():
-        modelled = _MODELLED_ATTRIBUTES.get(node.tag)
-        if modelled is None:
-            elements[node.tag] = elements.get(node.tag, 0) + 1
+    entries: list[Sh3dLossEntry] = []
+    for (path, kind), count in inventory_paths(root).items():
+        status = contract_status(path, kind)
+        if status == "modelled":
             continue
-        for name in node.attrib:
-            if name not in modelled:
-                key = f"{node.tag}@{name}"
-                attributes[key] = attributes.get(key, 0) + 1
-    return tuple(
-        sorted(
-            (
-                *(Sh3dLossEntry(path, "element", count) for path, count in elements.items()),
-                *(Sh3dLossEntry(path, "attribute", count) for path, count in attributes.items()),
-            ),
-            key=lambda entry: (entry.kind, entry.path),
+        if kind == "attribute" and path.partition("@")[0] not in MODELLED_ATTRIBUTES:
+            continue  # covered by the unmodelled element's own entry
+        entries.append(
+            Sh3dLossEntry(
+                path,
+                kind,
+                count,
+                status=status or "unsupported",
+                classified=status is not None,
+            )
         )
+    return tuple(sorted(entries, key=lambda entry: (entry.kind, entry.path)))
+
+
+def unclassified_paths(payload: bytes | str) -> tuple[str, ...]:
+    """Paths in ``payload`` that the completeness contract has never classified."""
+
+    return tuple(
+        sorted(entry.path for entry in parse_home_xml(payload).loss_entries if not entry.classified)
     )
 
 

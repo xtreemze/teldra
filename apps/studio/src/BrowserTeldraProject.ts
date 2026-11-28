@@ -1,3 +1,4 @@
+import { createSh3dImportLossEvent, type DiagnosticEvent } from "@teldra/diagnostics";
 import { canonicalTwinFingerprint, convexFootprintFromWalls, type LocalPoint } from "@teldra/application";
 import { assertTwinIntegrity, type TwinProject } from "@teldra/domain";
 import {
@@ -88,6 +89,8 @@ export interface BrowserStudioProject {
   readonly projectKey: string;
   readonly controller: StudioProjectController;
   readonly scene?: BrowserStudioScene;
+  /** Import-time findings (e.g. the SH3D loss report), read-only and never canonical data. */
+  readonly importDiagnostics?: readonly DiagnosticEvent[];
   /** Regenerate a separate validated archive copy; never changes the loaded project. */
   rebakeSavedSceneCopy?(): Promise<Uint8Array>;
   /** Read-only building footprint (IFC metres) derived from the canonical IFC; `undefined` when none can be derived. */
@@ -649,6 +652,7 @@ export async function openBrowserTeldraProject(
       controller,
       ...(buildingEntry ? { readSiteFootprint: () => readIfcSiteFootprint(buildingEntry.bytes) } : {}),
       ...(sceneResource === null ? {} : { scene: sceneResource.scene }),
+      ...importDiagnosticsOf(storage.archive, storage.projectKey),
       ...(sceneResource === null ? {} : {
         rebakeSavedSceneCopy: async () => {
           if (controller.dirty) throw new Error(
@@ -776,6 +780,29 @@ async function resolveBrowserStudioScene(
     },
     dispose: () => assetUrlFactory.revoke(glbUrl),
   };
+}
+
+const IMPORT_REPORT_PATH = "import-report.json";
+
+/** Read-only diagnostics from an optional converter report; malformed or absent reports yield none. */
+function importDiagnosticsOf(
+  archive: OpenTeldraArchive,
+  projectKey: string,
+): { readonly importDiagnostics: readonly DiagnosticEvent[] } | Record<string, never> {
+  const entry = archive.entries.find((candidate) => candidate.path === IMPORT_REPORT_PATH);
+  if (entry === undefined) return {};
+  let report: unknown;
+  try {
+    report = parseArchiveJson(entry.bytes, IMPORT_REPORT_PATH);
+  } catch {
+    return {};
+  }
+  const event = createSh3dImportLossEvent(report, {
+    eventId: `import-loss:${projectKey}`,
+    timestamp: new Date().toISOString(),
+    correlationId: `import:${projectKey}`,
+  });
+  return event === undefined ? {} : { importDiagnostics: [event] };
 }
 
 function parseArchiveJson(bytes: Uint8Array, path: string): unknown {

@@ -202,6 +202,9 @@ importers:
       '@teldra/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
+      '@teldra/diagnostics':
+        specifier: workspace:*
+        version: link:../../packages/diagnostics
       '@teldra/domain':
         specifier: workspace:*
         version: link:../../packages/domain

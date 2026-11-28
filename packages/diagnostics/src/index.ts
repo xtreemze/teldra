@@ -340,3 +340,5 @@ function schemaIssues(
 function escapeJsonPointer(value: string): string {
   return value.replaceAll("~", "~0").replaceAll("/", "~1");
 }
+
+export * from "./sh3d-import-loss.js";
