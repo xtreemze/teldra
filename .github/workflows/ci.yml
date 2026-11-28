@@ -97,6 +97,9 @@ jobs:
       - name: Test real 21D furniture lifecycle (serial, large project)
         run: pnpm --filter @teldra/studio pages:test:21d
 
+      - name: Enforce accessibility and performance budgets
+        run: node tools/quality/check-budgets.mjs
+
       - name: Retain budget reports
         if: always()
         uses: actions/upload-artifact@v6
@@ -105,6 +108,7 @@ jobs:
           path: |
             apps/studio/dist/build-metrics.json
             apps/studio/test-results/budget-report.json
+            apps/studio/test-results/budget-verdict.json
           if-no-files-found: warn
 
       - name: Validate JSON syntax

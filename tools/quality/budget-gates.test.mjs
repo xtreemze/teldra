@@ -87,3 +87,15 @@ test("load timing gate uses the median so one noisy sample does not flake", () =
   assert.equal(slow[0].budget, "ciGates.performance.shellLoadMedianMs");
   assert.ok(evaluateLoadSamples(policy, "studio-shell", []).length === 1, "no samples must fail");
 });
+
+test("report evaluation fails an axe-violating, over-budget run end to end", async () => {
+  const { evaluateReports } = await import("./check-budgets.mjs");
+  const pages = Object.fromEntries(gates.accessibility.pages.map((p) => [p.id, { loadSamplesMs: [10, 12, 11], axeViolations: [], runningAnimationsReduced: 0 }]));
+  const metrics = { initialShellBrotliKiB: 100, initialCssBrotliKiB: 10, lazyThreeDRuntimeBrotliKiB: 1000 };
+  assert.deepEqual(evaluateReports(policy, metrics, pages), []);
+  const bad = structuredClone(pages);
+  bad["studio-shell"].axeViolations = [{ id: "button-name", impact: "critical", nodes: [["button"]] }];
+  delete bad.onboarding;
+  const found = evaluateReports(policy, { ...metrics, initialCssBrotliKiB: 1e6 }, bad);
+  assert.equal(found.length, 3);
+});

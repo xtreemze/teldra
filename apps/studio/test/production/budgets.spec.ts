@@ -1,21 +1,15 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import {
-  evaluateAxeViolations,
-  evaluateLoadSamples,
-  evaluateReducedMotion,
-  formatReport,
-  type BudgetViolation,
-} from "../../../../tools/quality/budget-gates.mjs";
 
-// PR-lane accessibility and performance gates (#73). Every threshold comes from
-// quality/budgets.json; this file only measures and reports.
+// PR-lane accessibility and performance measurements (#73). Thresholds live only in
+// quality/budgets.json and are enforced against the written report by
+// tools/quality/check-budgets.mjs, which names each violated budget.
 const policy = JSON.parse(
   readFileSync(new URL("../../../../quality/budgets.json", import.meta.url), "utf8"),
 );
 const { accessibility, performance } = policy.ciGates;
-const report: Record<string, { violations: BudgetViolation[]; loadSamplesMs?: number[] }> = {};
+const report: Record<string, { loadSamplesMs: number[]; axeViolations: unknown[]; runningAnimationsReduced: number }> = {};
 
 test.afterAll(() => {
   mkdirSync("test-results", { recursive: true });
@@ -25,10 +19,9 @@ test.afterAll(() => {
 for (const entry of accessibility.pages as { id: string; path: string }[]) {
   test(`budget gates: ${entry.id}`, async ({ page, baseURL }) => {
     const url = new URL(entry.path, baseURL!).href;
-    const found: BudgetViolation[] = [];
     const samples: number[] = [];
 
-    // Load-time budget: median of N cold navigations (no-store server, local), so one slow sample cannot flake.
+    // Load-time: N cold navigations; the gate uses the median so one slow sample cannot flake.
     for (let i = 0; i < performance.samples; i++) {
       await page.goto(url, { waitUntil: "load" });
       samples.push(
@@ -38,10 +31,8 @@ for (const entry of accessibility.pages as { id: string; path: string }[]) {
         }),
       );
     }
-    found.push(...evaluateLoadSamples(policy, entry.id, samples));
 
     const axe = await new AxeBuilder({ page }).withTags(accessibility.axeTags).analyze();
-    found.push(...evaluateAxeViolations(policy, entry.id, axe.violations));
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(url, { waitUntil: "load" });
@@ -49,9 +40,11 @@ for (const entry of accessibility.pages as { id: string; path: string }[]) {
     const running = await page.evaluate(
       () => document.getAnimations().filter((a) => a.playState === "running").length,
     );
-    found.push(...evaluateReducedMotion(policy, entry.id, running));
 
-    report[entry.id] = { violations: found, loadSamplesMs: samples };
-    expect(found, formatReport(found)).toEqual([]);
+    report[entry.id] = {
+      loadSamplesMs: samples,
+      axeViolations: axe.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target) })),
+      runningAnimationsReduced: running,
+    };
   });
 }
