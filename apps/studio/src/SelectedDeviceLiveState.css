@@ -45,7 +45,9 @@
   justify-content: space-between;
 }
 
-.teldra-selected-device-live__capability h3 {
+.teldra-selected-device-live .teldra-selected-device-live__capability h3 {
+  /* The Studio inspector styles every h3 for its dark panels; this section keeps its own surface. */
+  color: inherit;
   text-transform: capitalize;
 }
 
