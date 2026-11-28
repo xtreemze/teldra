@@ -48,7 +48,7 @@ A release is blocked unless all applicable items pass.
 
 ## Distribution
 
-- [ ] SBOM generated.
+- [ ] SBOM generated (`release.yml`, CycloneDX via syft; see `docs/release/artifacts.md`).
 - [ ] SHA-256 checksum manifest generated.
 - [ ] CI provenance/attestation generated.
 - [ ] Native packages/installers are signed/notarized where required.

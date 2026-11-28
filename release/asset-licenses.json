@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "0.1.0",
+  "description": "License and provenance for every non-code asset in the release bundle. `*` matches within a path; entries are matched against bundle-relative POSIX paths. A bundled asset without an entry fails the release.",
+  "assetExtensions": [".glb", ".gltf", ".png", ".jpg", ".jpeg", ".svg", ".teldra", ".wasm", ".webmanifest", ".ifc", ".hdr", ".woff", ".woff2", ".ttf", ".otf", ".mp4", ".webm"],
+  "entries": [
+    { "pattern": "favicon.svg", "license": "repository-owned", "provenance": "Teldra-authored brand mark." },
+    { "pattern": "studio/favicon.svg", "license": "repository-owned", "provenance": "Teldra-authored brand mark." },
+    { "pattern": "studio/icons/*", "license": "repository-owned", "provenance": "Generated from the Teldra-authored icon source by the Studio build." },
+    { "pattern": "studio/fixtures/twin-pick.glb", "license": "repository-owned", "provenance": "Deterministic synthetic cube; see apps/studio/public/fixtures/README.md." },
+    { "pattern": "studio/demo.teldra", "license": "repository-owned", "provenance": "Synthetic room authored by tools/fixtures/generate_studio_demo.py; no private home data." },
+    { "pattern": "studio/21D.teldra", "license": "owner-supplied-public-demo", "provenance": "Repository-owner supplied 21D demo project published with owner approval; see examples/21d-sweethome3d/manifest.json." },
+    { "pattern": "studio/assets/web-ifc-*.wasm", "license": "MPL-2.0", "provenance": "web-ifc, unmodified upstream build; notice in studio/licenses/web-ifc-LICENSE.md." },
+    { "pattern": "studio/manifest.webmanifest", "license": "repository-owned", "provenance": "Teldra-authored PWA manifest." }
+  ]
+}
