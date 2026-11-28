@@ -17,6 +17,8 @@ export interface IfcFurnitureAdapter {
   duplicate?(bytes: Uint8Array, ifcGlobalId: string, newIfcGlobalId: string, options?: FurnitureDuplicateOptions): Uint8Array;
   /** Optional lifecycle: remove an element and what it owns, or throw explaining why that is unsafe. Must not mutate `bytes`. */
   remove?(bytes: Uint8Array, ifcGlobalId: string): Uint8Array;
+  /** Optional pre-flight for `remove`: why removal would be refused (hosted openings, fillings...), or null. Must not mutate `bytes`. */
+  removalBlock?(bytes: Uint8Array, ifcGlobalId: string): string | null;
   /** Optional lifecycle: create a catalog furniture occurrence under a caller-supplied IFC GlobalId. Must not mutate `bytes`. */
   insert?(bytes: Uint8Array, request: FurnitureInsertRequest): Uint8Array;
   /** Optional: the IFC storeys an inserted element can be contained in. */
@@ -132,6 +134,8 @@ export class IfcFurnitureEditor {
     }] }));
     this.#affected.recordApply([newIfcGlobalId]); // the copy; undo/redo replay this entry so regeneration removes/re-adds it
   }
+  /** Why removal would be refused right now (null: removable, or the adapter has no pre-flight). Read-only. */
+  removalBlock(ifcGlobalId: string): string | null { return this.#adapter.removalBlock?.(this.bytes, ifcGlobalId) ?? null; }
   /** Atomic: the adapter refuses explicitly when the element has relations it cannot safely clean. */
   remove(ifcGlobalId: string): void {
     if (!this.#adapter.remove) throw new Error("This IFC editor cannot remove furniture.");

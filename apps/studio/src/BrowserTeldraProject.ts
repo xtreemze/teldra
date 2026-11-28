@@ -611,7 +611,7 @@ export async function openBrowserTeldraProject(
     })();
     const createModelCache = async () => { const { api, edit } = await loadRuntime(); return new edit.IfcModelCache(api); };
     const createAdapter = () => adapterPromise ??= (async () => {
-      const { api, edit: { readFurniturePose, writeFurniturePose, readFurnitureGeometryScale, writeFurnitureGeometryScale, readFurnitureSourceDimensions, readFurnitureTessellationSignature, duplicateFurniture, removeFurniture, insertFurniture, readPlanSource } } = await loadRuntime();
+      const { api, edit: { readFurniturePose, writeFurniturePose, readFurnitureGeometryScale, writeFurnitureGeometryScale, readFurnitureSourceDimensions, readFurnitureTessellationSignature, duplicateFurniture, removeFurniture, furnitureRemovalBlock, insertFurniture, readPlanSource } } = await loadRuntime();
       return {
         read: (bytes: Uint8Array, id: string) => readFurniturePose(api, bytes, id),
         write: (bytes: Uint8Array, id: string, pose: import("@teldra/application").FurnitureWorldPose) => writeFurniturePose(api, bytes, id, pose),
@@ -625,6 +625,7 @@ export async function openBrowserTeldraProject(
         duplicate: (bytes: Uint8Array, id: string, newId: string, options?: import("@teldra/application").FurnitureDuplicateOptions) =>
           duplicateFurniture(api, bytes, id, newId, options),
         remove: (bytes: Uint8Array, id: string) => removeFurniture(api, bytes, id),
+        removalBlock: (bytes: Uint8Array, id: string) => furnitureRemovalBlock(api, bytes, id),
         insert: (bytes: Uint8Array, request: import("@teldra/application").FurnitureInsertRequest) => insertFurniture(api, bytes, request),
         readStoreys: (bytes: Uint8Array) => readPlanSource(api, bytes).storeys.map(({ globalId, name, elevation }) => ({ globalId, name, elevation })),
       };

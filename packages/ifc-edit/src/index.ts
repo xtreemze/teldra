@@ -1,4 +1,4 @@
-import { IfcAPI, IFCRELFILLSELEMENT, IFCLIGHTFIXTURE, IFCBUILDINGELEMENTPROXY, IFCFURNITURE, IFCPROJECT, IFCSIUNIT, IFCLOCALPLACEMENT, IFCAXIS2PLACEMENT3D, IFCCARTESIANPOINT, IFCDIRECTION, IFCLENGTHMEASURE, IFCREAL, IFCPRODUCT, IFCPRODUCTDEFINITIONSHAPE, IFCSHAPEREPRESENTATION, IFCMAPPEDITEM, IFCREPRESENTATIONMAP, IFCCARTESIANTRANSFORMATIONOPERATOR3D, IFCCARTESIANTRANSFORMATIONOPERATOR3DNONUNIFORM, IFCRELDEFINESBYPROPERTIES, IFCPROPERTYSET, IFCPROPERTYSINGLEVALUE, IFCTRIANGULATEDFACESET, IFCCARTESIANPOINTLIST3D } from "web-ifc";
+import { IfcAPI, IFCRELFILLSELEMENT, IFCRELVOIDSELEMENT, IFCLIGHTFIXTURE, IFCBUILDINGELEMENTPROXY, IFCFURNITURE, IFCPROJECT, IFCSIUNIT, IFCLOCALPLACEMENT, IFCAXIS2PLACEMENT3D, IFCCARTESIANPOINT, IFCDIRECTION, IFCLENGTHMEASURE, IFCREAL, IFCPRODUCT, IFCPRODUCTDEFINITIONSHAPE, IFCSHAPEREPRESENTATION, IFCMAPPEDITEM, IFCREPRESENTATIONMAP, IFCCARTESIANTRANSFORMATIONOPERATOR3D, IFCCARTESIANTRANSFORMATIONOPERATOR3DNONUNIFORM, IFCRELDEFINESBYPROPERTIES, IFCPROPERTYSET, IFCPROPERTYSINGLEVALUE, IFCTRIANGULATEDFACESET, IFCCARTESIANPOINTLIST3D } from "web-ifc";
 import { IFCRELCONTAINEDINSPATIALSTRUCTURE, IFCRELDEFINESBYTYPE, IFCRELASSOCIATES, IFCRELATIONSHIP, IFCROOT, IFCSTYLEDITEM, IFCPRESENTATIONLAYERASSIGNMENT, IFCGEOMETRICREPRESENTATIONCONTEXT, IFCGEOMETRICREPRESENTATIONSUBCONTEXT, IFCOWNERHISTORY, IFCGLOBALLYUNIQUEID, IFCLABEL, Handle } from "web-ifc";
 import * as ifcTypes from "web-ifc";
 import { chain, epsilon, model, numeric, type FurniturePose, type Line } from "./ifc-session.js";
@@ -263,7 +263,7 @@ export function readFurnitureSourceDimensions(
 
 export type FurnitureLifecycleErrorCode =
   | "not-found" | "invalid-global-id" | "duplicate-global-id"
-  | "hosted-element" | "dependent-placement" | "unsupported-relation" | "unsupported-model";
+  | "hosted-element" | "hosted-opening" | "dependent-placement" | "unsupported-relation" | "unsupported-model";
 /** Explicit, machine-readable refusal. The input bytes are never modified. */
 export class FurnitureLifecycleError extends Error {
   readonly code: FurnitureLifecycleErrorCode;
@@ -412,6 +412,39 @@ export function duplicateFurniture(api: IfcAPI, bytes: Uint8Array, sourceGuid: s
   });
 }
 
+type RemovalPlan = { source: Line; inverse: InverseSnapshot; plan: { rel: Line; field: "RelatedElements" | "RelatedObjects" }[] };
+/** Read-only removal analysis shared by the pre-flight check and the mutation: throws `FurnitureLifecycleError` when removal is unsafe. */
+function planFurnitureRemoval(api: IfcAPI, id: number, guid: string): RemovalPlan {
+  const source = lifecycleFind(api, id, guid);
+  const inverse = inverseReferences(api, id);
+  const relationships = typeSet(api, id, IFCRELATIONSHIP);
+  const associates = typeSet(api, id, IFCRELASSOCIATES);
+  const plan: RemovalPlan["plan"] = [];
+  const hosted = [...(inverse.get(source.expressID) ?? [])].filter(referrer => {
+    const rel = api.GetLine(id, referrer) as Line;
+    return rel.type === IFCRELVOIDSELEMENT && rel.RelatingBuildingElement?.value === source.expressID;
+  }).length;
+  if (hosted > 0) throw new FurnitureLifecycleError("hosted-opening",
+    `This element hosts ${hosted} IFC opening${hosted === 1 ? "" : "s"} (and any door or window filling ${hosted === 1 ? "it" : "them"}); removing it would orphan ${hosted === 1 ? "it" : "them"}. Remove or re-host the opening${hosted === 1 ? "" : "s"} first.`);
+  for (const referrer of inverse.get(source.expressID) ?? []) {
+    const rel = api.GetLine(id, referrer) as Line;
+    const field = rel.type === IFCRELCONTAINEDINSPATIALSTRUCTURE ? "RelatedElements"
+      : rel.type === IFCRELDEFINESBYTYPE || rel.type === IFCRELDEFINESBYPROPERTIES || associates.has(referrer) ? "RelatedObjects" : null;
+    if (!relationships.has(referrer) || field === null) throw new FurnitureLifecycleError("unsupported-relation",
+      `The element is referenced by ${api.GetNameFromTypeCode(rel.type).replace(/^IFC/, "Ifc")}, which cannot be safely cleaned. Remove that relation in the IFC authoring tool first.`);
+    plan.push({ rel, field });
+  }
+  return { source, inverse, plan };
+}
+/**
+ * Pre-flight for `removeFurniture`: the reason removal would be refused (hosted openings, fillings, dependent
+ * placements, uncleanable relations), or null when it is safe. Never modifies `bytes`.
+ */
+export function furnitureRemovalBlock(api: IfcAPI, bytes: Uint8Array, guid: string): string | null {
+  try { lifecycleModel(api, bytes, (id, api) => { planFurnitureRemoval(api, id, guid); }); return null; }
+  catch (error) { if (error instanceof FurnitureLifecycleError) return error.message; throw error; }
+}
+
 /**
  * Removes one furniture/fixture/proxy element and the data it owns: containment, type,
  * material/associate and property-set memberships, its placement and geometry instances
@@ -420,19 +453,7 @@ export function duplicateFurniture(api: IfcAPI, bytes: Uint8Array, sourceGuid: s
  */
 export function removeFurniture(api: IfcAPI, bytes: Uint8Array, guid: string): Uint8Array {
   return lifecycleModel(api, bytes, (id, api) => {
-    const source = lifecycleFind(api, id, guid);
-    const inverse = inverseReferences(api, id);
-    const relationships = typeSet(api, id, IFCRELATIONSHIP);
-    const associates = typeSet(api, id, IFCRELASSOCIATES);
-    const plan: { rel: Line; field: "RelatedElements" | "RelatedObjects" }[] = [];
-    for (const referrer of inverse.get(source.expressID) ?? []) {
-      const rel = api.GetLine(id, referrer) as Line;
-      const field = rel.type === IFCRELCONTAINEDINSPATIALSTRUCTURE ? "RelatedElements"
-        : rel.type === IFCRELDEFINESBYTYPE || rel.type === IFCRELDEFINESBYPROPERTIES || associates.has(referrer) ? "RelatedObjects" : null;
-      if (!relationships.has(referrer) || field === null) throw new FurnitureLifecycleError("unsupported-relation",
-        `The element is referenced by ${api.GetNameFromTypeCode(rel.type).replace(/^IFC/, "Ifc")}, which cannot be safely cleaned. Remove that relation in the IFC authoring tool first.`);
-      plan.push({ rel, field });
-    }
+    const { source, inverse, plan } = planFurnitureRemoval(api, id, guid);
     const deleted = new Set<number>();
     const presentation = (referrer: number, target: number) => {
       const other = api.GetLine(id, referrer) as Line;

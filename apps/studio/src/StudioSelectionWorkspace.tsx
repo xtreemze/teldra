@@ -438,6 +438,12 @@ export function StudioSelectionWorkspace(
     const ref = selectedBuildingRef();
     return ref && FURNITURE_KINDS.includes(ref.kind) ? ref : null;
   };
+  // Load the IFC session for the selected furniture so hosted-opening vetoes show before any click.
+  createEffect(() => {
+    const target = lifecycleTarget();
+    if (!target) return;
+    void props.controller.prepareRemovalCheck().then(refreshSelection).catch(() => { /* removal itself reports the failure */ });
+  });
   const deleteBlockedReason = () => {
     selectionVersion();
     const ref = lifecycleTarget();
