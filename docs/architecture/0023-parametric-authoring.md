@@ -181,3 +181,7 @@ and furniture-writer output in the IfcOpenShell gate. Wall writer output is
 cross-checked in CI (#163): `packages/ifc-edit` tests emit edited bytes to
 `TELDRA_IFC_EMIT_DIR`, and `tools/quality/validate_emitted_ifc.py` runs express-rule
 validation, the identity diff and wall volume checks via `teldra_ifc.validation`.
+
+## Amendment: topology engine boundary (spike #161, ADR 0025)
+
+Topology-sensitive wall edits (mitre regeneration, hosted-opening preservation) may run in IfcOpenShell inside a lazily loaded Pyodide Web Worker. The worker is asynchronous while `IfcWallAdapter` is synchronous, so the engine is called first (`TopologyEngine.edit`) and its bytes are committed through the unchanged `IfcWallEditor` with a prepared adapter; the editor's pre-edit snapshot keeps undo byte-identical. Engine failure yields the TypeScript path or an explicit unsupported state and never partially mutates canonical IFC. `@teldra/ifc-edit` remains the writer for simple edits. See ADR 0025 for evidence, conditions and open items.

@@ -167,7 +167,7 @@ WebMCP, agent and photo items; they are linked above instead of duplicated. New 
 | Issue | Gap |
 |---|---|
 | #160 | SH3D import: opening bodies, typed doors/windows, space footprints, wall path connections |
-| #161 | Spike: IfcOpenShell in Pyodide worker, go/no-go with licence review |
+| #161 | Spike: IfcOpenShell in Pyodide worker, go/no-go with licence review. Result: conditional go, ADR 0025 |
 | #162 | `teldra-ifc`: wall join/regenerate, opening re-host, space recompute service |
 | #163 | IfcOpenShell validation/cross-check in CI; fix 21-character fixture GlobalIds |
 | #164 | SH3D parser completeness contract and loss report |

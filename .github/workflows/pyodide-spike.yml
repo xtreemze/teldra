@@ -1,0 +1,56 @@
+name: Pyodide IfcOpenShell spike (#161)
+
+# Cross-engine evidence for docs/architecture/0025-ifcopenshell-pyodide-worker-spike.md.
+# Separate from ci.yml: it needs the network (pinned CDN + IfcOpenShell org wheel host) and is only
+# relevant when the spike, its worker, or the engine client changes.
+on:
+  pull_request:
+    paths:
+      - "tools/research/pyodide-worker/**"
+      - "apps/studio/test/pyodide/**"
+      - "apps/studio/playwright.pyodide.config.ts"
+      - "packages/ifc-edit/src/topology-engine.ts"
+      - ".github/workflows/pyodide-spike.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      TELDRA_PYODIDE_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.8.1
+          run_install: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install selected browser
+        run: pnpm --filter @teldra/studio exec playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Run Pyodide worker spike
+        run: pnpm --filter @teldra/studio pyodide:test
+
+      - name: Retain metrics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: pyodide-spike-${{ matrix.browser }}-${{ github.run_id }}
+          path: apps/studio/test-results/pyodide-metrics-*.json
+          if-no-files-found: warn
