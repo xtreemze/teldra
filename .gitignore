@@ -32,3 +32,4 @@ apps/studio/public/21D.manifest.json
 # Agent worktrees (nested checkouts confuse nx project graph)
 /.claude/worktrees/
 /apps/site/.astro/
+budget-reports/

@@ -59,6 +59,16 @@ Budget enforcement is progressive:
 
 A threshold may only be relaxed with measured evidence and an architecture/performance review; normal feature work should not silently raise budgets.
 
+## PR-lane gates
+
+`ciGates` in `quality/budgets.json` defines the stable, deterministic gates that run on every pull request; interaction, startup and scale budgets stay in the release-certification lane.
+
+- Bundle: `measure-studio.mjs` fails the build when initial shell, initial CSS or lazy runtime Brotli size exceeds `assetBudgets`.
+- Accessibility: `apps/studio/test/production/budgets.spec.ts` measures axe results (configured WCAG tags), reduced-motion animations and load samples on the site home, onboarding and Studio shell; `tools/quality/check-budgets.mjs` enforces zero violations, no running animations under `prefers-reduced-motion` and the load budget against that report.
+- Load: median of an odd number of shell navigations against a generous ceiling, so one noisy sample cannot flake.
+- Every violation names the breached policy key (`tools/quality/budget-gates.mjs`); reports are retained as CI artifacts.
+- `quality/budget-lock.json` holds a digest of all gated thresholds. Changing any threshold fails `quality:check` until the lock is regenerated with `node tools/quality/check-policy.mjs --update-lock`, making relaxations explicit in review.
+
 ## Reference environment
 
 Reference hardware profiles and exact browser versions belong in release/test manifests rather than this ADR. This keeps the architectural policy stable while allowing hardware to evolve.
