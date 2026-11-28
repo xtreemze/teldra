@@ -3,6 +3,7 @@ import raw from "../../../fixtures/projects/golden-home/building.ifc?raw";
 import catalogJson from "../../../fixtures/furniture-catalog/synthetic-boxes.catalog.json" with { type: "json" };
 import { IfcAPI, IFCFURNITURE, IFCFURNITURETYPE, IFCREPRESENTATIONMAP, IFCRELCONTAINEDINSPATIALSTRUCTURE, IFCRELDEFINESBYTYPE, IFCROOT } from "web-ifc";
 import { parseFurnitureCatalog, type FurnitureCatalogItem } from "@teldra/furniture-catalog";
+import { emitFixtureEdit } from "./emit-ifc.js";
 import { IfcFurnitureEditor } from "@teldra/application";
 import {
   FurnitureInsertError, insertFurniture, readFurnitureCatalogProvenance, readFurnitureGeometryScale, readFurniturePose,
@@ -48,6 +49,7 @@ describe("insertFurniture: catalog item -> canonical IfcFurniture", () => {
   it("creates a new GlobalId, typed, mapped, contained in the storey, at the requested world pose", () => {
     const result = insertFurniture(api, source, request(NEW_A, "box-chair", { name: "Dining chair" }));
     expect(allGlobalIds(result)).toContain(NEW_A);
+    emitFixtureEdit(api, "furniture-insert", "fixtures/projects/golden-home/building.ifc", source, result, { mustAdd: [NEW_A] });
     // original identities survive untouched
     for (const guid of allGlobalIds(source)) expect(allGlobalIds(result)).toContain(guid);
     expect(count(result, IFCFURNITURE)).toBe(count(source, IFCFURNITURE) + 1);
@@ -153,6 +155,7 @@ describe("insertFurniture: catalog item -> canonical IfcFurniture", () => {
     const result = insertFurniture(api, source, request(NEW_A, "box-chair"));
     const moved = writeFurniturePose(api, result, NEW_A, { position: [1, 1, 0], yawRadians: 0 });
     expect(readFurniturePose(api, moved, NEW_A).position[0]).toBeCloseTo(1);
+    emitFixtureEdit(api, "furniture-insert-then-move", "fixtures/projects/golden-home/building.ifc", source, moved, { mustAdd: [NEW_A] });
     expect(allGlobalIds(moved)).toContain(NEW_A);
   });
 

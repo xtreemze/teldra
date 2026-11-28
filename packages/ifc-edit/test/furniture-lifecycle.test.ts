@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import raw from "../../../fixtures/projects/golden-home/building.ifc?raw";
 import { IfcAPI, IFCFURNITURE, IFCRELCONTAINEDINSPATIALSTRUCTURE } from "web-ifc";
+import { emitFixtureEdit } from "./emit-ifc.js";
 import {
   duplicateFurniture, removeFurniture, readFurniturePose, writeFurniturePose,
   readFurnitureGeometryScale, writeFurnitureGeometryScale, readFurnitureSourceDimensions,
@@ -67,6 +68,8 @@ describe("duplicateFurniture", () => {
     const a = await api(); const input = richFixture(); const snapshot = input.slice();
     const out = duplicateFurniture(a, input, guid, copyGuid);
     expect(input).toEqual(snapshot);
+    emitFixtureEdit(a, "furniture-duplicate", "fixtures/projects/golden-home/building.ifc", code.encode(raw),
+      duplicateFurniture(a, code.encode(raw), guid, copyGuid), { mustAdd: [copyGuid] });
     expect(out).not.toEqual(input);
     inspect(a, out, id => {
       const src = elementId(a, id, guid), copy = elementId(a, id, copyGuid);
@@ -140,6 +143,8 @@ describe("removeFurniture", () => {
     const a = await api(); const input = richFixture(); const snapshot = input.slice();
     const out = removeFurniture(a, input, guid);
     expect(input).toEqual(snapshot);
+    emitFixtureEdit(a, "furniture-remove", "fixtures/projects/golden-home/building.ifc", code.encode(raw),
+      removeFurniture(a, code.encode(raw), guid), { mustRemove: [guid], allowRelationshipLoss: true });
     const text = new TextDecoder().decode(out);
     expect(text).not.toContain(guid);
     expect(() => readFurniturePose(a, out, guid)).toThrow();

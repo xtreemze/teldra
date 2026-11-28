@@ -72,3 +72,13 @@ def test_check_emitted_flags_geometry_mismatch(tmp_path: Path) -> None:
 
 def test_check_emitted_rejects_empty_dir(tmp_path: Path) -> None:
     assert validation.check_emitted_dir(tmp_path, ROOT)
+
+
+def test_provenance_of_intentionally_removed_element_is_not_a_drop() -> None:
+    golden = ROOT / "fixtures" / "projects" / "golden-home" / "building.ifc"
+    snap = validation.snapshot(golden)
+    guid = next(iter(snap["prov"]), None)
+    assert guid is not None, "golden-home must carry Teldra_Source provenance"
+    d = {"provenance_dropped": [guid]}
+    assert validation.unexpected_provenance_drops(d, {guid}) == []
+    assert validation.unexpected_provenance_drops(d, set()) == [guid]

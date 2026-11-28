@@ -24,7 +24,9 @@ describe("IfcWallEditor over the real IFC wall writer", () => {
     expect(editor.read(B).start[1]).toBeCloseTo(1);
     const edited = [...editor.bytes];
     emitIfcForValidation("wall-move-connected-endpoint", editor.bytes, {
-      source: SOURCE, walls: { [A]: { volume: Math.hypot(4, 1) * 0.2 * 2.5 } },
+      source: SOURCE, walls: { [A]: { volume: Math.hypot(4, 1) * 0.2 * 2.5,
+        // Wall thickness extends to the left of the (0,0)->(4,1) axis: offset 0.2 * (-1,4)/hypot(4,1).
+        bbox: [-0.2 / Math.hypot(4, 1), 0, 0, 4, 1 + (0.2 * 4) / Math.hypot(4, 1), 2.5] } },
     });
     expect(edited).not.toEqual([...bytes]);
     expect(editor.undo()).toBe(true);
@@ -36,7 +38,7 @@ describe("IfcWallEditor over the real IFC wall writer", () => {
     const editor = new IfcWallEditor(bytes, adapter);
     editor.apply({ kind: "create", globalId: NEW, storeyGlobalId: STOREY, name: "New", geometry: geom(0, 8, 5, 8) });
     emitIfcForValidation("wall-create", editor.bytes, {
-      source: SOURCE, allowedAdded: [NEW], walls: { [NEW]: { volume: 5 * 0.2 * 2.5 } },
+      source: SOURCE, allowedAdded: [NEW], walls: { [NEW]: { volume: 5 * 0.2 * 2.5, bbox: [0, 8, 0, 5, 8.2, 2.5] } },
     });
   });
   it("rejects unsupported edits with no change to bytes or history", () => {
@@ -57,7 +59,7 @@ describe("IfcWallEditor over the real IFC wall writer", () => {
     expect(editor.history.undoDepth).toBe(1);
     expect(editor.read(C).start[1]).toBeCloseTo(1);
     emitIfcForValidation("wall-batch-create-update-remove", editor.bytes, {
-      source: SOURCE, walls: { [C]: { volume: 2 * 0.2 * 2.5 } },
+      source: SOURCE, walls: { [C]: { volume: 2 * 0.2 * 2.5, bbox: [10, 1, 0, 12, 1.2, 2.5] } },
     });
     editor.undo();
     expect([...editor.bytes]).toEqual([...bytes]);

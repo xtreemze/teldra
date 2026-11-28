@@ -148,6 +148,11 @@ def wall_geometry(path: Path | str) -> dict[str, dict[str, Any]]:
     return walls
 
 
+def unexpected_provenance_drops(diff: dict[str, Any], allowed_removed: set[str]) -> list[str]:
+    """Provenance lost on elements that were not intentionally removed."""
+    return [g for g in diff["provenance_dropped"] if g not in allowed_removed]
+
+
 def check_emitted_dir(emit_dir: Path | str, root: Path | str) -> list[str]:
     """Gate for IFC bytes emitted by TypeScript writer tests.
 
@@ -175,7 +180,7 @@ def check_emitted_dir(emit_dir: Path | str, root: Path | str) -> list[str]:
                 problems.append(f"{label}: unexpected new GlobalId {g}")
             for g in d["class_changed"]:
                 problems.append(f"{label}: class changed for {g}")
-            for g in d["provenance_dropped"]:
+            for g in unexpected_provenance_drops(d, set(expect.get("allowedRemoved", []))):
                 problems.append(f"{label}: Teldra_Source dropped for {g}")
             if not expect.get("allowRelationshipLoss") and not d["relationships_preserved"]:
                 problems.append(f"{label}: relationships lost {d['relationship_delta']}")
