@@ -64,7 +64,23 @@ jobs:
         run: python3 tools/diagnostics/audit_21d_polygon_overlap.py
 
       - name: Test
+        env:
+          TELDRA_IFC_EMIT_DIR: ${{ runner.temp }}/teldra-ifc-emit
         run: pnpm test
+
+      - uses: astral-sh/setup-uv@v10.2.0
+        with:
+          version: "0.12.19"
+          enable-cache: false
+
+      - name: Validate TypeScript-written IFC with IfcOpenShell
+        working-directory: python
+        run: |
+          uv python install 3.12
+          uv sync --locked --group dev
+          uv run --locked python ../tools/quality/validate_emitted_ifc.py "$TELDRA_IFC_EMIT_DIR"
+        env:
+          TELDRA_IFC_EMIT_DIR: ${{ runner.temp }}/teldra-ifc-emit
 
       - name: Build Storybooks
         run: pnpm storybook:build

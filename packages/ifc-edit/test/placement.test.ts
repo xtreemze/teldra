@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "../../../fixtures/projects/golden-home/building.ifc?raw";
 import { IfcAPI, IFCFURNITURE } from "web-ifc";
+import { emitFixtureEdit } from "./emit-ifc.js";
 import { readFurniturePose, writeFurniturePose } from "../src/index.js";
 
 const bytes = new TextEncoder().encode(fixture);
@@ -18,6 +19,7 @@ describe("IFC furniture placement", () => {
     expect(before.position).toEqual([1, -1, 0]);
     const result = writeFurniturePose(api, bytes, guid, { position: [2, 3, 1], yawRadians: Math.PI / 2 });
     expect(readFurniturePose(api, bytes, guid)).toEqual(before);
+    emitFixtureEdit(api, "furniture-pose", "fixtures/projects/golden-home/building.ifc", bytes, result, {});
     const reopened = readFurniturePose(api, result, guid);
     expect(reopened.position[0]).toBeCloseTo(2);
     expect(reopened.position[1]).toBeCloseTo(3);
