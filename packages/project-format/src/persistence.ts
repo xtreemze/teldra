@@ -62,6 +62,8 @@ export interface OpenedProject<Canonical, Derived = unknown> {
   primary: StoredProject<Canonical, Derived> | null;
   recovery: StoredProject<Canonical, Derived> | null;
   recoveryAvailable: boolean;
+  /** A valid recovery slot exists but is older than the primary (a stale leftover); never offered as a normal restore. */
+  recoveryOlderThanPrimary: boolean;
   session: ProjectPersistenceSession<Canonical, Derived>;
 }
 
@@ -139,6 +141,7 @@ export class ProjectPersistenceSession<Canonical, Derived = unknown> {
   #savedRevision: number | null;
   #currentFingerprint: string | null;
   #currentRevision: number | null;
+  #commitUnconfirmed: StoredProject<Canonical, Derived> | null = null;
 
   constructor(
     adapter: ProjectStorageAdapter<Canonical, Derived>,
@@ -222,29 +225,42 @@ export class ProjectPersistenceSession<Canonical, Derived = unknown> {
     let stageId: string | null = null;
 
     try {
+      // A previous commit threw without a confirmed outcome: if it actually
+      // landed, finish bookkeeping instead of committing again (which would
+      // replace the backup with the just-saved primary).
+      if (
+        this.#commitUnconfirmed !== null &&
+        sameVersion(this.#commitUnconfirmed, project) &&
+        (await this.#isCommitted(project))
+      ) {
+        await this.#finishCommitted(project);
+        return;
+      }
+
       stageId = await this.#adapter.stagePrimary(
         this.#projectKey,
         this.#ownerId,
         project,
       );
 
-      await this.#adapter.commitStaged(
-        this.#projectKey,
-        this.#ownerId,
-        stageId,
-      );
-
-      this.#savedFingerprint = project.fingerprint;
-      this.#savedRevision = project.revision;
-
       try {
-        await this.#adapter.clearRecovery(this.#projectKey, this.#ownerId);
-      } catch {
-        // A stale recovery slot is safe: open semantics compare it with primary
-        // and never treat it as canonical automatically.
+        await this.#adapter.commitStaged(
+          this.#projectKey,
+          this.#ownerId,
+          stageId,
+        );
+      } catch (commitError) {
+        this.#commitUnconfirmed = project;
+        // The adapter may have replaced the primary before failing (lost
+        // acknowledgement). Only the stored primary can tell.
+        if (await this.#isCommitted(project)) {
+          await this.#finishCommitted(project);
+          return;
+        }
+        throw commitError;
       }
 
-      this.#status = this.dirty ? "dirty" : "clean";
+      await this.#finishCommitted(project);
     } catch (error) {
       if (stageId !== null) {
         try {
@@ -262,6 +278,30 @@ export class ProjectPersistenceSession<Canonical, Derived = unknown> {
       this.#status = this.dirty ? "save-failed" : "clean";
       throw new ProjectSaveError(this.#projectKey, error);
     }
+  }
+
+  async #isCommitted(project: StoredProject<Canonical, Derived>): Promise<boolean> {
+    try {
+      const primary = await this.#adapter.readPrimary(this.#projectKey);
+      return primary !== null && sameVersion(primary, project);
+    } catch {
+      return false;
+    }
+  }
+
+  async #finishCommitted(project: StoredProject<Canonical, Derived>): Promise<void> {
+    this.#commitUnconfirmed = null;
+    this.#savedFingerprint = project.fingerprint;
+    this.#savedRevision = project.revision;
+
+    try {
+      await this.#adapter.clearRecovery(this.#projectKey, this.#ownerId);
+    } catch {
+      // A stale recovery slot is safe: open semantics never offer a recovery
+      // older than the primary and never treat it as canonical automatically.
+    }
+
+    this.#status = this.dirty ? "dirty" : "clean";
   }
 
   async discardRecovery(): Promise<void> {
@@ -356,8 +396,12 @@ export async function openProjectPersistence<Canonical, Derived = unknown>(
       validateCanonical,
     );
 
+    const recoveryOlderThanPrimary =
+      recovery !== null && primary !== null && recovery.revision < primary.revision;
+
     const recoveryAvailable =
       recovery !== null &&
+      !recoveryOlderThanPrimary &&
       (primary === null ||
         recovery.fingerprint !== primary.fingerprint ||
         recovery.revision > primary.revision);
@@ -366,6 +410,7 @@ export async function openProjectPersistence<Canonical, Derived = unknown>(
       primary,
       recovery,
       recoveryAvailable,
+      recoveryOlderThanPrimary,
       session: new ProjectPersistenceSession(
         adapter,
         validateCanonical,
@@ -383,12 +428,18 @@ export async function openProjectPersistence<Canonical, Derived = unknown>(
   }
 }
 
+export interface RestoreProjectOptions {
+  /** Explicit operator choice to replace a newer valid primary with an older recovery candidate. */
+  readonly allowOlder?: boolean;
+}
+
 export async function restoreProjectFrom<Canonical, Derived = unknown>(
   adapter: ProjectStorageAdapter<Canonical, Derived>,
   validateCanonical: CanonicalProjectValidator<Canonical>,
   projectKey: string,
   ownerId: string,
   source: ProjectRecoverySource,
+  options: RestoreProjectOptions = {},
 ): Promise<StoredProject<Canonical, Derived>> {
   const acquired = await adapter.acquireWriteLock(projectKey, ownerId);
   if (!acquired) {
@@ -420,6 +471,20 @@ export async function restoreProjectFrom<Canonical, Derived = unknown>(
         source,
         `${source} candidate for project "${projectKey}" is invalid: ${errorMessage(error)}`,
       );
+    }
+
+    if (source === "recovery" && options.allowOlder !== true) {
+      const current = await readValidCandidate(
+        await adapter.readPrimary(projectKey),
+        validateCanonical,
+      );
+      if (current !== null && candidate.revision < current.revision) {
+        throw new ProjectRecoveryError(
+          projectKey,
+          source,
+          `recovery candidate (revision ${candidate.revision}) is older than the saved project (revision ${current.revision}); restoring it would discard newer data.`,
+        );
+      }
     }
 
     stageId = await adapter.stagePrimary(projectKey, ownerId, candidate);
@@ -494,6 +559,13 @@ async function readValidCandidate<Canonical, Derived>(
   } catch {
     return null;
   }
+}
+
+function sameVersion(
+  a: StoredProject<unknown, unknown>,
+  b: StoredProject<unknown, unknown>,
+): boolean {
+  return a.revision === b.revision && a.fingerprint === b.fingerprint;
 }
 
 function validateStoredProjectMetadata<Canonical, Derived>(

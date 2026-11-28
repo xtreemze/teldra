@@ -32,6 +32,15 @@ describe("persistence fault injection: save", () => {
         session.markCurrent(next.revision, next.fingerprint);
 
         storage.fail(step, quotaError(), { when });
+        if (step === "commitStaged" && when === "after") {
+          // Lost acknowledgement: the session reconciles against the primary and
+          // reports success (covered in persistence-recovery-safety.test.ts).
+          await session.save(next);
+          expect(storage.primary.get("home")).toEqual(next);
+          expect(session.status).toBe("clean");
+          await session.close();
+          return;
+        }
         await expect(session.save(next)).rejects.toBeInstanceOf(ProjectSaveError);
 
         // The primary is exactly the old or exactly the new project; never a mix.
@@ -42,8 +51,7 @@ describe("persistence fault injection: save", () => {
         if (!(step === "stagePrimary" && when === "after")) {
           expect(storage.staged.size).toBe(0);
         }
-        // A lost acknowledgement is indistinguishable from a failure: the
-        // session stays conservative (dirty, save-failed) and a retry converges.
+        // The candidate was not (visibly) committed: stay dirty, retry converges.
         expect(session.dirty).toBe(true);
         expect(session.status).toBe("save-failed");
 
