@@ -10,11 +10,16 @@ import {
   canonicalTwinFingerprint,
   assertFurnitureRemovable,
   nextFurnitureCopyId,
+  nextCatalogFurnitureId,
+  FurnitureRemovalVetoError,
+  type FurnitureStorey,
+  type FurnitureInsertRequest,
   ifcGlobalIdFromBytes,
   type CommandHistoryStatus,
   type DevicePlacement,
 } from "@teldra/application";
 import type { SitePlacement, TwinProject } from "@teldra/domain";
+import type { FurnitureCatalogItem } from "@teldra/furniture-catalog";
 import type { ProjectPersistenceSession, ScenePlacementOverride, SceneProvenance } from "@teldra/project-format";
 import type { SceneMeshSink } from "@teldra/projection";
 import type { TeldraSceneManifest } from "@teldra/scene-manifest";
@@ -86,6 +91,9 @@ export class StudioProjectController {
   get persistenceStatus() {
     return this.#persistence.status;
   }
+
+  /** False for projects without an IFC building scene: every geometry edit is unavailable. */
+  get editableScene(): boolean { return this.#building !== undefined; }
 
   get selectedCanonicalId(): string | null {
     return this.#selectedCanonicalId;
@@ -203,6 +211,8 @@ export class StudioProjectController {
     return !!ref && !!this.#building?.scene.nodes.some(node => node.canonicalId === canonicalId && node.ifcGlobalId === ref.ifcGlobalId);
   }
   #lifecycleIds = new Set<string>();
+  #storeys: readonly FurnitureStorey[] | undefined;
+  #insertionBlock: string | undefined;
 
   // --- derived 3D scene synchronisation ---------------------------------------------------------------------------------
   #renderer: SceneRenderer | undefined;
@@ -383,6 +393,71 @@ export class StudioProjectController {
     catch (error) { this.#ifc!.undo(); throw error; }
     this.#lifecycleIds.add(newId);
     this.#knownGlobalIds.set(newGuid, newId); this.#copySources.set(newGuid, ref.ifcGlobalId);
+    this.#record("both");
+    this.#syncScene(this.#ifc!.lastAffectedGlobalIds);
+    return newId;
+  }
+  /** Why this object cannot be removed, decided before any click (null: removable). Same veto the command applies. */
+  removalBlock(canonicalId: string): string | null {
+    if (!this.#building) return "This project has no editable IFC scene.";
+    try { assertFurnitureRemovable(this.twin, canonicalId); return null; }
+    catch (error) { if (error instanceof FurnitureRemovalVetoError) return error.message; throw error; }
+  }
+  /** Loads the IFC session so insertion capability and storeys are known. Safe to call repeatedly. */
+  async prepareInsertion(): Promise<void> {
+    if (!this.#building) return;
+    await this.#ensureIfc();
+    if (this.#storeys) return;
+    const adapter = this.#ifcAdapter!;
+    if (!adapter.insert || !adapter.readStoreys) { this.#insertionBlock = "This project's IFC editor cannot insert catalog furniture."; return; }
+    try {
+      const storeys = adapter.readStoreys(this.#ifc!.bytes);
+      if (storeys.length === 0) this.#insertionBlock = "This IFC has no building storey to contain a new object.";
+      else this.#storeys = storeys;
+    } catch (error) { this.#insertionBlock = error instanceof Error ? error.message : String(error); }
+  }
+  /** Synchronous view of `prepareInsertion`; "supported: false" before preparation says so explicitly. */
+  insertionStatus(): { readonly supported: true; readonly storeys: readonly FurnitureStorey[] } | { readonly supported: false; readonly reason: string } {
+    if (!this.#building) return { supported: false, reason: "This project has no editable IFC scene, so objects cannot be added." };
+    if (this.#storeys) return { supported: true, storeys: this.#storeys };
+    return { supported: false, reason: this.#insertionBlock ?? "Preparing the IFC editor." };
+  }
+  /** Where a new object appears: beside `nearId` (or the first furniture), else the storey origin. Pose is IFC world metres. */
+  async suggestInsertionPose(nearId?: string): Promise<FurnitureWorldPose> {
+    await this.prepareInsertion();
+    const status = this.insertionStatus();
+    if (!status.supported) throw new Error(status.reason);
+    const refs = this.twin.building.refs.filter(ref => FURNITURE_KINDS.includes(ref.kind));
+    for (const ref of [refs.find(value => value.id === nearId), ...refs]) {
+      if (!ref) continue;
+      try { const pose = this.#ifc!.read(ref.ifcGlobalId); return { position: [pose.position[0] + 0.75, pose.position[1], pose.position[2]], yawRadians: 0 }; }
+      catch { /* try the next reference */ }
+    }
+    return { position: [0, 0, status.storeys[0]!.elevation], yawRadians: 0 };
+  }
+  /**
+   * Insert a catalog item as canonical IFC furniture plus a twin building reference under fresh identities, as one atomic,
+   * undoable step. Never copies devices or bindings. The mesh is regenerated from IFC, not invented by the renderer.
+   */
+  async insertCatalogFurniture(source: { catalogId: string; catalogVersion: string; item: FurnitureCatalogItem },
+    pose: FurnitureWorldPose, options: { storeyGlobalId?: string; name?: string } = {}): Promise<string> {
+    await this.prepareInsertion();
+    const status = this.insertionStatus();
+    if (!status.supported) throw new Error(status.reason.includes("cannot insert") ? status.reason : "This project's IFC editor cannot insert catalog furniture: " + status.reason);
+    const storey = options.storeyGlobalId ?? status.storeys[0]!.globalId;
+    if (!status.storeys.some(value => value.globalId === storey)) throw new Error("Unknown building storey for insertion.");
+    const taken = [...this.twin.building.refs.map(value => value.id), ...this.twin.devices.flatMap(device => [device.id, ...device.capabilities.map(c => c.id)]), ...this.twin.bindings.map(value => value.id)];
+    const newId = nextCatalogFurnitureId(source.item.id, taken);
+    const used = new Set(this.twin.building.refs.map(value => value.ifcGlobalId));
+    let newGuid: string;
+    do newGuid = ifcGlobalIdFromBytes(crypto.getRandomValues(new Uint8Array(16))); while (used.has(newGuid));
+    const name = options.name ?? source.item.name;
+    const request: FurnitureInsertRequest = { ifcGlobalId: newGuid, storeyGlobalId: storey, catalogId: source.catalogId, catalogVersion: source.catalogVersion, item: source.item, pose, name };
+    this.#ifc!.insert(request);
+    try { this.#editor.addBuildingRef({ id: newId, ifcGlobalId: newGuid, kind: "furniture", name }); }
+    catch (error) { this.#ifc!.undo(); throw error; }
+    this.#lifecycleIds.add(newId);
+    this.#knownGlobalIds.set(newGuid, newId);
     this.#record("both");
     this.#syncScene(this.#ifc!.lastAffectedGlobalIds);
     return newId;

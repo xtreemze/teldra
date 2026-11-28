@@ -526,6 +526,60 @@ describe("StudioProjectController furniture lifecycle", () => {
     expect(controller.twin).toEqual(before); expect(controller.dirty).toBe(false);
   });
 
+  describe("catalog insertion and removal pre-flight (#127)", () => {
+    const storeyGuid = "2O2Fr$t4X7Zf8NOew3FNr2";
+    const item = { id: "box-chair", name: "Box chair", category: "Seating", ifc: { class: "IfcFurniture", predefinedType: "CHAIR" },
+      dimensions: { unit: "m", origin: "bbox-bottom-center", width: 0.5, depth: 0.45, height: 0.9 }, mount: { type: "floor" }, representation: { kind: "box" },
+      licence: { spdx: "CC0-1.0", author: "Teldra contributors", redistribution: "bundle" } } as any;
+    const insertingAdapter = { ...adapter,
+      readStoreys: () => [{ globalId: storeyGuid, name: "Ground", elevation: 0.2 }],
+      insert: (b: Uint8Array, r: any) => { const d = get(b); d.elements[r.ifcGlobalId] = { name: r.name, pose: r.pose }; return put(d); } };
+    it("inserts a catalog item with a fresh canonical id and GlobalId as one undoable twin+IFC step", async () => {
+      const { controller } = await setup(insertingAdapter);
+      const before = structuredClone(controller.twin), depth = controller.history.undoDepth;
+      const id = await controller.insertCatalogFurniture({ catalogId: "c", catalogVersion: "1.0.0", item }, { position: [1, 2, 0.2], yawRadians: 0 });
+      const ref = controller.twin.building.refs.find(r => r.id === id)!;
+      expect(ref).toMatchObject({ kind: "furniture", name: "Box chair" });
+      expect(ref.ifcGlobalId).toMatch(/^[0-3][0-9A-Za-z_$]{21}$/);
+      expect(controller.furniturePose(id).position).toEqual([1, 2, 0.2]);
+      expect(controller.history.undoDepth).toBe(depth + 1);
+      expect(controller.twin.devices).toEqual(before.devices);
+      controller.undo();
+      expect(controller.twin).toEqual(before); expect(controller.dirty).toBe(false);
+      controller.redo();
+      expect(controller.twin.building.refs.some(r => r.id === id)).toBe(true);
+      const second = await controller.insertCatalogFurniture({ catalogId: "c", catalogVersion: "1.0.0", item }, { position: [0, 0, 0.2], yawRadians: 0 });
+      expect(second).not.toBe(id);
+    });
+    it("refuses with an explicit reason when the IFC adapter cannot insert, changing nothing", async () => {
+      const { controller } = await setup();
+      const before = structuredClone(controller.twin);
+      await expect(controller.insertCatalogFurniture({ catalogId: "c", catalogVersion: "1.0.0", item }, { position: [0, 0, 0], yawRadians: 0 })).rejects.toThrow(/cannot insert/i);
+      expect(controller.twin).toEqual(before); expect(controller.dirty).toBe(false);
+      expect(controller.insertionStatus()).toMatchObject({ supported: false });
+    });
+    it("reports whether insertion is available and the default storey", async () => {
+      const { controller } = await setup(insertingAdapter);
+      await controller.prepareInsertion();
+      expect(controller.insertionStatus()).toEqual({ supported: true, storeys: [{ globalId: storeyGuid, name: "Ground", elevation: 0.2 }] });
+    });
+    it("suggests an insertion pose beside the selected object, else beside existing furniture", async () => {
+      const { controller } = await setup(insertingAdapter);
+      await controller.prepareInsertion();
+      expect(await controller.suggestInsertionPose("chair")).toEqual({ position: [1.75, -1, 0], yawRadians: 0 });
+      expect((await controller.suggestInsertionPose()).position[1]).toBeDefined();
+      const bare = await setup(insertingAdapter);
+      await bare.controller.removeFurniture("chair");
+      // The device-bound lamp cannot be removed, so it is the nearest remaining furniture.
+      expect(await bare.controller.suggestInsertionPose()).toEqual({ position: [2.75, 2, 0], yawRadians: 0 });
+    });
+    it("explains before any click why a device-bound fixture cannot be removed, and allows plain furniture", async () => {
+      const { controller } = await setup();
+      expect(controller.removalBlock("fixture:living-room-floor-lamp")).toMatch(/device:living-room-floor-lamp.*Remove or re-attach/);
+      expect(controller.removalBlock("chair")).toBeNull();
+    });
+  });
+
   it("saves a copy that has no scene geometry: IFC and twin carry it, but no placement override is invented", async () => {
     const { controller, storage } = await setup();
     const copyId = await controller.duplicateFurniture("chair");

@@ -205,6 +205,9 @@ importers:
       '@teldra/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@teldra/furniture-catalog':
+        specifier: workspace:*
+        version: link:../../packages/furniture-catalog
       '@teldra/home-assistant':
         specifier: workspace:*
         version: link:../../integrations/home-assistant

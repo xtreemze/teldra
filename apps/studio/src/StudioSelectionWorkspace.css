@@ -503,3 +503,9 @@
 /* The delete confirmation is interactive, unlike the passive keyboard hint. */
 .teldra-studio-selection-workspace__transform-hint[role="alertdialog"] { pointer-events: auto; z-index: 24; }
 .teldra-studio-selection-workspace__transform-hint[role="alertdialog"] button { min-height: 2rem; padding: .25rem .6rem; font-size: .75rem; }
+
+.teldra-studio-selection-workspace__categories { display: grid; gap: .3rem; margin: .4rem 0; font-size: .78rem; color: #c3cfdb; }
+.teldra-studio-selection-workspace__categories p { margin: 0; }
+.teldra-studio-selection-workspace__categories strong { color: #e7edf4; }
+.teldra-studio-selection-workspace__readonly { margin: .4rem 0; padding: .4rem .55rem; border: 1px solid #8a5a4f; border-radius: .4rem; color: #ffd2c9; font-size: .78rem; }
+.teldra-studio-selection-workspace__mobile-reason { flex-basis: 100%; margin: .2rem 0 0; font-size: .75rem; color: #ffd2c9; }

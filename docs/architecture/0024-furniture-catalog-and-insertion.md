@@ -1,6 +1,6 @@
 # ADR 0024: Furniture catalog, asset licensing and IFC insertion
 
-Status: draft (implementation tracked by #122; domain/application/ifc-edit part implemented, Studio UI and asset import pipeline pending)
+Status: draft (implementation tracked by #122; domain/application/ifc-edit part implemented; Studio Add object dialog over the bundled CC0 starter catalog landed with #127; asset import pipeline and user catalogs pending)
 
 ## Context
 

@@ -230,3 +230,13 @@ test("read-only architectural selection explains unsupported wall editing rather
   await expect(page.getByTestId("transform-unavailable-reason")).toContainText("Wall, floor and opening creation or modification is not yet supported");
   await expect(page.getByTestId("transform-unavailable-reason")).toContainText("Workaround");
 });
+
+test("a project without an editable IFC scene says it is read-only and blocks Add object with a reason", async ({page}) => {
+  await page.goto("/iframe.html?id=studio-selectionworkspace--golden-home&viewMode=story");
+  await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+  await expect(page.getByTestId("read-only-project")).toContainText("Read-only project");
+  await expect(page.getByTestId("object-categories")).toContainText("read-only");
+  const tools = page.getByRole("toolbar", {name: "Transform tools"});
+  await expect(tools.getByRole("button", {name: "Add object", exact: true})).toBeDisabled();
+  await expect(page.getByTestId("add-blocked-reason")).toContainText("read-only");
+});

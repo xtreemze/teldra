@@ -19,7 +19,10 @@ export interface IfcFurnitureAdapter {
   remove?(bytes: Uint8Array, ifcGlobalId: string): Uint8Array;
   /** Optional lifecycle: create a catalog furniture occurrence under a caller-supplied IFC GlobalId. Must not mutate `bytes`. */
   insert?(bytes: Uint8Array, request: FurnitureInsertRequest): Uint8Array;
+  /** Optional: the IFC storeys an inserted element can be contained in. */
+  readStoreys?(bytes: Uint8Array): readonly FurnitureStorey[];
 }
+export interface FurnitureStorey { readonly globalId: string; readonly name: string; readonly elevation: number }
 export interface FurnitureDuplicateOptions {
   /** World-frame displacement in IFC metres. */
   readonly offset?: readonly [number, number, number];

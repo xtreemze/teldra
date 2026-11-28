@@ -37,3 +37,18 @@ export const LifecycleActionsBlocked: Story = {
     unavailable: { reason: "Walls cannot be duplicated or deleted yet.", workaround: "Edit the IFC in Bonsai and reopen the project." },
   },
 };
+export const NoSelection: Story = {
+  args: {
+    selectionLabel: undefined, onDuplicate: () => {}, onDelete: () => {}, onAdd: () => {},
+    unavailable: { reason: "Nothing is selected.", workaround: "Click an object in the 3D view or pick one in the Scene list to move it. Add object works without a selection." },
+  },
+};
+export const DeleteBlockedByDevice: Story = {
+  args: {
+    onDuplicate: () => {}, onDelete: () => {}, onAdd: () => {},
+    deleteBlockedReason: "\"Floor Lamp\" cannot be removed: twin device device:lamp is attached to it. Remove or re-attach the device first.",
+  },
+};
+export const AddUnavailable: Story = {
+  args: { onAdd: () => {}, addBlockedReason: "This project is read-only: it has no editable IFC scene." },
+};
