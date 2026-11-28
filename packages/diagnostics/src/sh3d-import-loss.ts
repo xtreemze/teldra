@@ -5,6 +5,7 @@ export interface Sh3dImportLossSummary {
   readonly unsupported: number;
   readonly unclassified: number;
   readonly sourceRetained: boolean;
+  readonly preservedInSourceOnlyPaths: readonly string[];
   readonly unsupportedPaths: readonly string[];
   readonly unclassifiedPaths: readonly string[];
 }
@@ -59,6 +60,7 @@ export function summarizeSh3dImportLoss(report: unknown): Sh3dImportLossSummary 
     unsupported: entries.filter((entry) => entry.status === "unsupported").length,
     unclassified: entries.filter((entry) => !entry.classified).length,
     sourceRetained: report.sourceRetained === true,
+    preservedInSourceOnlyPaths: paths((entry) => entry.status === "preserved-in-source-only"),
     unsupportedPaths: paths((entry) => entry.status === "unsupported"),
     unclassifiedPaths: paths((entry) => !entry.classified),
   };
@@ -95,6 +97,7 @@ export function createSh3dImportLossEvent(
       unsupported: publicField(summary.unsupported),
       unclassified: publicField(summary.unclassified),
       sourceRetained: publicField(summary.sourceRetained),
+      preservedInSourceOnlyPaths: publicField([...summary.preservedInSourceOnlyPaths]),
       unsupportedPaths: publicField([...summary.unsupportedPaths]),
       unclassifiedPaths: publicField([...summary.unclassifiedPaths]),
     },
