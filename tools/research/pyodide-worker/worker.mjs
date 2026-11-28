@@ -12,7 +12,7 @@
 let py = null;
 let lock = null;
 let initPromise = null;
-const downloads = { pyodideCdnBytes: 0, wheelBytes: 0, wheelCacheHits: 0, wheelNetwork: 0 };
+const downloads = { wheelBytes: 0, wheelCacheHits: 0, wheelNetwork: 0, cacheApi: true };
 const timings = {};
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 const sha256 = async (buf) => hex(await crypto.subtle.digest("SHA-256", buf));
@@ -20,7 +20,7 @@ const sha256 = async (buf) => hex(await crypto.subtle.digest("SHA-256", buf));
 async function fetchVerified(url, expectedSha, expectedBytes) {
   // Cache API stands in for the PWA precache (ADR 0022): verified bytes only.
   let cache = null;
-  try { cache = await caches.open("teldra-wasm-wheels-v1"); } catch { /* unavailable: network only */ }
+  try { cache = await caches.open("teldra-wasm-wheels-v1"); } catch { downloads.cacheApi = false; /* network only */ }
   const hit = cache && (await cache.match(url));
   let buf;
   if (hit) { buf = await hit.arrayBuffer(); downloads.wheelCacheHits++; }
@@ -34,7 +34,7 @@ async function fetchVerified(url, expectedSha, expectedBytes) {
     if (cache) await cache.delete(url);
     throw Object.assign(new Error(`hash mismatch for ${url}`), { code: "integrity-failed" });
   }
-  if (cache && !hit) await cache.put(url, new Response(buf.slice(0)));
+  if (cache && !hit) { try { await cache.put(url, new Response(buf.slice(0))); } catch { downloads.cacheApi = false; } }
   downloads.wheelBytes += buf.byteLength;
   return buf;
 }

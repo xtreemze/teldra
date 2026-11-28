@@ -112,8 +112,12 @@ test("second start in the same profile reuses cached wheels (PWA-style precache 
     return out;
   });
   const [cold, warm] = starts as [typeof starts[0], typeof starts[0]];
-  expect(warm.downloads.wheelNetwork).toBe(0);
-  expect(warm.downloads.wheelCacheHits).toBe(lock.ifcopenshell.wheels.length);
+  // Cache API availability differs by engine (WebKit refuses it for this http origin): the worker must then
+  // degrade to network-only, never fail. Where the cache works, every wheel must come from it.
+  if (warm.downloads.cacheApi) {
+    expect(warm.downloads.wheelNetwork).toBe(0);
+    expect(warm.downloads.wheelCacheHits).toBe(lock.ifcopenshell.wheels.length);
+  } else expect(warm.downloads.wheelNetwork).toBe(lock.ifcopenshell.wheels.length);
   console.log("PYODIDE_CACHED_START", browserName, JSON.stringify({coldMs: Math.round(cold.ms), cachedMs: Math.round(warm.ms), cachedStages: warm.timings}));
   expect(warm.ms).toBeLessThan(BUDGET.coldStartCachedMs);
 });
