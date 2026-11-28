@@ -14,7 +14,7 @@ Conditions that must hold before it is wired into Studio UI (each has an owner i
 
 1. Wheels are self-hosted from Teldra-controlled storage with SHA-256 pins and notices (the prototype pins and verifies them but fetches the org host).
 2. Legal sign-off on the LGPL/OpenCascade/CGAL composition (below).
-3. Firefox and WebKit evidence from the `Pyodide IfcOpenShell spike` workflow is attached to this ADR (see "Cross-engine status").
+3. Cache API behaviour on the production https origin in WebKit/Safari is verified (Chromium and Firefox pass; see "Cross-engine status").
 4. The 21D-scale memory ceiling is measured (not possible in this spike, see "Not measured").
 
 ## Evidence
@@ -96,7 +96,15 @@ Verified in a real browser: unknown wall id and non-IFC input reject with `engin
 
 ## Cross-engine status
 
-Chromium: passed locally and is the required CI signal. Firefox and WebKit run in `.github/workflows/pyodide-spike.yml` (manual or path-triggered, not part of the required `ci.yml` jobs). Results are recorded in the pull request; the issue's cross-engine acceptance is met only when those jobs are green. Playwright WebKit is a web-platform signal, not Safari certification (`quality/budgets.json`).
+Run in `.github/workflows/pyodide-spike.yml` on ubuntu-latest (2 vCPU) with Playwright 1.63 engines. The byte-equality test passed in all three; numbers below are from that run (single run, shared runner, so noisier than the local ranges).
+
+| Engine | Cold start | First edit | Warm edit median / p95 | Wire bytes |
+|---|---|---|---|---|
+| Chromium | 5.3 s | 2.0 s | 166 / 200 ms | 22.45 MB |
+| Firefox | 5.3 s | 0.31 s | 127 / 143 ms | 22.44 MB |
+| WebKit | 4.2 s | 0.34 s | 129 / 142 ms | 22.45 MB |
+
+Engine differences: the Cache API is not usable in WebKit for the http test origin, so the worker degrades to network-only (reported as `cacheApi: false`; the production origin is https and must be re-checked). Playwright WebKit is a web-platform signal, not Safari certification (`quality/budgets.json`). The workflow is manual or path-triggered, not part of the required `ci.yml` jobs.
 
 ## Not measured
 

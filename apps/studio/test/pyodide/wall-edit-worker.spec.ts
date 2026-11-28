@@ -104,7 +104,7 @@ test("wall with hosted door: WASM result byte-equals native, with timings", asyn
 test("second start in the same profile reuses cached wheels (PWA-style precache stand-in)", async ({page, browserName}) => {
   await open(page);
   const starts = await page.evaluate(async () => {
-    const spike = (window as unknown as {spike: {start(): {init(): Promise<{downloads: Record<string, number>; timings: Record<string, number>}>; terminate(): void}}}).spike;
+    const spike = (window as unknown as {spike: {start(): {init(): Promise<{downloads: Record<string, number | boolean>; timings: Record<string, number>}>; terminate(): void}}}).spike;
     const out = [];
     for (let i = 0; i < 2; i++) {
       const t = performance.now(); const w = spike.start(); const r = await w.init(); out.push({ms: performance.now() - t, downloads: r.downloads, timings: r.timings}); w.terminate();
