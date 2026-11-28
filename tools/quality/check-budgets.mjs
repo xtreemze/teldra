@@ -32,9 +32,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const read = async (path) => JSON.parse(await readFile(resolve(root, path), "utf8"));
   const policy = await read("quality/budgets.json");
   const metrics = await read("apps/studio/dist/build-metrics.json");
-  const browserReport = await read("apps/studio/test-results/budget-report.json");
+  const browserReport = await read("apps/studio/budget-reports/budget-report.json");
   const violations = evaluateReports(policy, metrics, browserReport);
-  await writeFile(resolve(root, "apps/studio/test-results/budget-verdict.json"), JSON.stringify({ violations }, null, 2));
+  await writeFile(resolve(root, "apps/studio/budget-reports/budget-verdict.json"), JSON.stringify({ violations }, null, 2));
   console.log(formatReport(violations));
   process.exit(violations.length ? 1 : 0);
 }

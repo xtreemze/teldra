@@ -12,8 +12,8 @@ const { accessibility, performance } = policy.ciGates;
 const report: Record<string, { loadSamplesMs: number[]; axeViolations: unknown[]; runningAnimationsReduced: number }> = {};
 
 test.afterAll(() => {
-  mkdirSync("test-results", { recursive: true });
-  writeFileSync("test-results/budget-report.json", JSON.stringify(report, null, 2));
+  mkdirSync("budget-reports", { recursive: true });
+  writeFileSync("budget-reports/budget-report.json", JSON.stringify(report, null, 2));
 });
 
 for (const entry of accessibility.pages as { id: string; path: string }[]) {

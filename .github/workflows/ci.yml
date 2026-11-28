@@ -107,8 +107,8 @@ jobs:
           name: budget-reports-${{ github.run_id }}
           path: |
             apps/studio/dist/build-metrics.json
-            apps/studio/test-results/budget-report.json
-            apps/studio/test-results/budget-verdict.json
+            apps/studio/budget-reports/budget-report.json
+            apps/studio/budget-reports/budget-verdict.json
           if-no-files-found: warn
 
       - name: Validate JSON syntax
