@@ -78,11 +78,27 @@
     "minimumInteractiveFpsDesktop": 55,
     "minimumInteractiveFpsMobile": 28
   },
+  "ciGates": {
+    "lane": "pr",
+    "note": "Stable PR gates. Reference-harness interaction, startup and scale budgets stay in the release-certification lane (ADR 0011). Changing any gated threshold requires updating quality/budget-lock.json in the same reviewed change.",
+    "accessibility": {
+      "axeTags": ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+      "maxViolations": 0,
+      "pages": [
+        { "id": "site-home", "path": "../" },
+        { "id": "onboarding", "path": "../onboarding/" },
+        { "id": "studio-shell", "path": "./" }
+      ]
+    },
+    "reducedMotion": { "maxActiveAnimations": 0 },
+    "performance": { "samples": 3, "shellLoadMedianMs": 4000 }
+  },
   "enforcement": {
     "policyShape": "hard-ci",
     "assetBudgets": "hard-when-build-metrics-exist",
     "interactionBudgets": "hard-when-reference-harness-exists",
     "startupBudgets": "hard-when-reference-harness-exists",
-    "referenceScale": "release-certification"
+    "referenceScale": "release-certification",
+    "ciGates": "hard-pr-gate"
   }
 }

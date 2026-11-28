@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { brotliCompressSync } from "node:zlib";
+import { evaluateBuildMetrics, formatReport } from "../quality/budget-gates.mjs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -12,8 +13,11 @@ for(const [key,value] of Object.entries(manifest)) if(value.isEntry) visit(key);
 const shellFiles = new Set([...initial].map(key=>manifest[key].file));
 const cssFiles = new Set([...initial].flatMap(key=>manifest[key].css??[]));
 const size = async files => { let bytes=0; for(const file of files) bytes += brotliCompressSync(await readFile(resolve(dist,file))).byteLength; return bytes/1024; };
-const metrics = {initialShellBrotliKiB: await size(shellFiles), initialCssBrotliKiB: await size(cssFiles), sourceCommit: process.env.GITHUB_SHA ?? null,
-  note: "Actual Brotli-compressed initial static import graph; lazy 3D and IFC/WASM chunks excluded."};
-for(const key of ["initialShellBrotliKiB","initialCssBrotliKiB"]) if(metrics[key] > budget.assetBudgets[key]) throw new Error(`${key} ${metrics[key].toFixed(1)} exceeds ${budget.assetBudgets[key]}`);
-await writeFile(resolve(dist,"build-metrics.json"),JSON.stringify(metrics,null,2));
+// Everything reachable only through dynamic import (3D runtime, IFC loaders, lazy UI) counts against the lazy runtime budget.
+const lazyJsFiles = new Set(Object.values(manifest).map(value=>value.file).filter(file=>file.endsWith(".js") && !shellFiles.has(file)));
+const metrics = {initialShellBrotliKiB: await size(shellFiles), initialCssBrotliKiB: await size(cssFiles), lazyThreeDRuntimeBrotliKiB: await size(lazyJsFiles), sourceCommit: process.env.GITHUB_SHA ?? null,
+  note: "Actual Brotli-compressed initial static import graph; lazyThreeDRuntimeBrotliKiB is every other JS chunk; WASM excluded."};
+const violations = evaluateBuildMetrics(budget, metrics);
+await writeFile(resolve(dist,"build-metrics.json"),JSON.stringify({...metrics, violations},null,2));
+if (violations.length) throw new Error(formatReport(violations));
 console.log(JSON.stringify(metrics));

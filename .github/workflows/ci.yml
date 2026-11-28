@@ -97,6 +97,16 @@ jobs:
       - name: Test real 21D furniture lifecycle (serial, large project)
         run: pnpm --filter @teldra/studio pages:test:21d
 
+      - name: Retain budget reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: budget-reports-${{ github.run_id }}
+          path: |
+            apps/studio/dist/build-metrics.json
+            apps/studio/test-results/budget-report.json
+          if-no-files-found: warn
+
       - name: Validate JSON syntax
         run: |
           python -m json.tool schemas/json/twin.schema.json >/dev/null
@@ -109,6 +119,7 @@ jobs:
           python -m json.tool schemas/json/diagnostic-event.schema.json >/dev/null
           python -m json.tool schemas/json/support-bundle.schema.json >/dev/null
           python -m json.tool quality/budgets.json >/dev/null
+          python -m json.tool quality/budget-lock.json >/dev/null
           python -m json.tool release/policy.json >/dev/null
           python -m json.tool toolchain/manifest.json >/dev/null
           python -m json.tool fixtures/provenance/web-export.json >/dev/null
