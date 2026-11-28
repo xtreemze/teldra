@@ -106,3 +106,28 @@ execution validator even if the browser test process exits successfully. Use the
 reports as execution evidence; do not copy a dirty-worktree synthetic pass into a
 physical-device row in PR #174's release report. An owned hardware runner and its
 required CI/release integration remain work under #72.
+
+## Renderer lifecycle and recovery contract (#178)
+
+`packages/runtime-babylon/src/renderer-lifecycle.ts` is the pure contract: states
+`created -> loading -> ready <-> stopped`, `recovering` after a context/device loss,
+terminal `failed` (recovery timed out or failed) and absorbing `disposed`. The lifecycle
+is the single owner of frame submission: the render loop runs only in `ready` while
+started, and the load warm-up frame is the only immediate submission, never during the
+loop, recovery or failure. A stop requested during recovery is honoured on restore.
+
+Recovery reuses Babylon's own mechanism (`onContextLost/RestoredObservable`; WebGL
+context restore and WebGPU device re-request) rather than a parallel one. Babylon rebuilds
+GPU resources from the retained CPU-side scene projection, so no pre-loss GPU handle is
+used; pending GPU captures are cancelled on loss, stop, load and dispose and cannot be
+attributed to a later scene. Recovery is bounded by `recoveryTimeoutMs` (default 5 s) and
+then reports `failed`. Canonical selection and edit ownership stay with the application,
+which can observe state through `onLifecycle`; the renderer never mutates canonical data.
+
+Initialization: WebGPU is tried first. Only adapter/device availability failures fall
+back to one WebGL2 attempt, recorded in `initFallback`; programming errors (`TypeError`,
+etc.) are rethrown. `allowWebGLFallback: false` makes the required-WebGPU tier fail on
+fallback or absence. `injectInitFault` and `injectContextLoss()` are deterministic
+synthetic faults (events carry `synthetic: true`); they are not physical-device evidence.
+Verified with real-browser WebGL2 only on the development machine; the WebGPU
+device-destroy path is implemented but needs the required-WebGPU runner for evidence.
