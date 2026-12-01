@@ -509,3 +509,32 @@
 .teldra-studio-selection-workspace__categories strong { color: #e7edf4; }
 .teldra-studio-selection-workspace__readonly { margin: .4rem 0; padding: .4rem .55rem; border: 1px solid #8a5a4f; border-radius: .4rem; color: #ffd2c9; font-size: .78rem; }
 .teldra-studio-selection-workspace__mobile-reason { flex-basis: 100%; margin: .2rem 0 0; font-size: .75rem; color: #ffd2c9; }
+
+/* Viewport-first desktop chrome: both trays share the same dock. */
+@media (min-width: 48.01rem) {
+  .teldra-studio-selection-workspace__scene-panel {
+    left: auto;
+    right: .75rem;
+    width: min(18rem, calc(100% - 1.5rem));
+  }
+  .teldra-studio-selection-workspace__scene-panel--drafting {
+    width: min(33rem, calc(100% - 1.5rem));
+  }
+  .teldra-studio-selection-workspace__properties {
+    right: .75rem;
+  }
+  .teldra-studio-selection-workspace__scene-panel,
+  .teldra-studio-selection-workspace__properties {
+    border-radius: .35rem;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .teldra-studio-selection-workspace__properties > section {
+    border-radius: .35rem;
+    padding: .65rem;
+  }
+  .teldra-studio-selection-workspace__project-actions {
+    box-shadow: none;
+    border-radius: .35rem;
+  }
+}
