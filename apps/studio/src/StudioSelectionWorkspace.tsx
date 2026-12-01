@@ -49,11 +49,8 @@ export function StudioSelectionWorkspace(
   props: StudioSelectionWorkspaceProps,
 ) {
   const [selectionVersion, setSelectionVersion] = createSignal(0);
-  const [sceneOpen, setSceneOpen] = createSignal(typeof window === "undefined" || !window.matchMedia("(max-width: 48rem)").matches);
-  const [inspectorOpen, setInspectorOpen] = createSignal(
-    Boolean(props.controller.selectedCanonicalId) &&
-    (typeof window === "undefined" || !window.matchMedia("(max-width: 48rem)").matches),
-  );
+  const [sceneOpen, setSceneOpen] = createSignal(false);
+  const [inspectorOpen, setInspectorOpen] = createSignal(false);
   const [search, setSearch] = createSignal("");
   const [wallDraftOpen, setWallDraftOpen] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
@@ -713,8 +710,8 @@ export function StudioSelectionWorkspace(
         </div>
       </Show>
       <div class="teldra-studio-selection-workspace__project-actions" role="group" aria-label="Project actions">
-        <button type="button" aria-expanded={sceneOpen()} aria-controls="teldra-scene-panel" onClick={() => {setSceneOpen(!sceneOpen()); if (window.matchMedia("(max-width: 48rem)").matches) setInspectorOpen(false);}}><StudioIcon name="scene" /> Scene</button>
-        <button type="button" aria-expanded={inspectorOpen()} aria-controls="teldra-object-panel" onClick={() => {setInspectorOpen(!inspectorOpen()); if (window.matchMedia("(max-width: 48rem)").matches) setSceneOpen(false);}}><StudioIcon name="inspector" /> Inspector</button>
+        <button type="button" aria-expanded={sceneOpen()} aria-controls="teldra-scene-panel" onClick={() => {setSceneOpen(!sceneOpen()); setInspectorOpen(false);}}><StudioIcon name="scene" /> Scene</button>
+        <button type="button" aria-expanded={inspectorOpen()} aria-controls="teldra-object-panel" onClick={() => {setInspectorOpen(!inspectorOpen()); setSceneOpen(false);}}><StudioIcon name="inspector" /> Inspector</button>
         <output aria-live="polite" data-testid={selectedDevice() ? "project-dirty-state" : undefined}>{dirty() ? "Unsaved changes" : "Saved"}</output>
         <button type="button" disabled={!history().canUndo || editingFurniture()} onClick={() => changeHistory("undo")}><StudioIcon name="undo" /> Undo</button>
         <button type="button" disabled={!history().canRedo || editingFurniture()} onClick={() => changeHistory("redo")}><StudioIcon name="redo" /> Redo</button>
