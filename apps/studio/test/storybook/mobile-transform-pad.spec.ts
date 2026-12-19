@@ -122,3 +122,63 @@ test("switching modes during a pinch restores the previous mapped geometry scale
   await expect(page.getByTestId("mobile-transform-pose")).toHaveText('{"position":[1,2,3],"yawRadians":0}');
   await expect(page.locator(".teldra-mobile-transform-pad__announcement")).toContainText("Previous draft restored");
 });
+
+test.describe("optional tactile feedback", () => {
+  test.use({hasTouch: true, isMobile: true, viewport: {width: 390, height: 844}});
+
+  const installMotorProbe = async (page: import("@playwright/test").Page) => {
+    await page.addInitScript(() => {
+      const calls: unknown[] = [];
+      Reflect.set(window, "__teldraVibrationCalls", calls);
+      Object.defineProperty(navigator, "vibrate", {value: (pattern: unknown) => { calls.push(pattern); return true; }, configurable: true});
+    });
+  };
+  const calls = (page: import("@playwright/test").Page) => page.evaluate(() => Reflect.get(window, "__teldraVibrationCalls"));
+  const touch = async (target: import("@playwright/test").Locator, phase: string) => target.evaluate((element, phase) => {
+    const send = (name: string, id: number, x: number, y: number) => element.dispatchEvent(new PointerEvent(name, {
+      bubbles: true, cancelable: true, pointerId: id, pointerType: "touch", clientX: x, clientY: y,
+    }));
+    if (phase === "start") { send("pointerdown", 1, 50, 180); send("pointerdown", 2, 150, 180); }
+    else if (phase === "snap") { send("pointermove", 1, 50, 100); send("pointermove", 2, 150, 100); }
+    else if (phase === "pinch") { send("pointermove", 1, 25, 180); send("pointermove", 2, 175, 180); }
+    else { send("pointerup", 1, 50, 100); send("pointerup", 2, 150, 100); }
+  }, phase);
+
+  test("silent touch-down/release; one pulse on a snapped move; no pulse with haptics off", async ({page}) => {
+    await installMotorProbe(page);
+    await page.goto("/iframe.html?id=studio-mobiletransformpad--move&viewMode=story");
+    const target = page.getByRole("group", {name: "Two-finger transform touch area"});
+    await expect(target).toBeVisible();
+    await touch(target, "start");
+    expect(await calls(page)).toEqual([]);
+    await touch(target, "snap");
+    expect(await calls(page)).toEqual([[8]]);
+    await touch(target, "end");
+    expect(await calls(page)).toEqual([[8]]);
+    await page.getByRole("checkbox", {name: "Haptics"}).uncheck();
+    // Disabling may cancel a running pulse; only positive patterns wake the motor.
+    await touch(target, "start");
+    await touch(target, "snap");
+    await touch(target, "end");
+    const patterns: unknown[] = await calls(page);
+    expect(patterns.filter(pattern => pattern !== 0)).toEqual([[8]]);
+  });
+
+  test("scale pinch and reduced-motion Move stay silent while previewing", async ({page}) => {
+    await installMotorProbe(page);
+    await page.goto("/iframe.html?id=studio-mobiletransformpad--scale&viewMode=story");
+    let target = page.getByRole("group", {name: "Two-finger transform touch area"});
+    await expect(target).toBeVisible();
+    await touch(target, "start"); await touch(target, "pinch"); await touch(target, "end");
+    await expect(page.getByTestId("mobile-transform-scale")).toHaveText("[1.5,1.5,1.5]");
+    expect(await calls(page)).toEqual([]);
+    await page.emulateMedia({reducedMotion: "reduce"});
+    await page.goto("/iframe.html?id=studio-mobiletransformpad--move&viewMode=story");
+    target = page.getByRole("group", {name: "Two-finger transform touch area"});
+    await expect(target).toBeVisible();
+    const before = await page.getByTestId("mobile-transform-pose").textContent();
+    await touch(target, "start"); await touch(target, "snap"); await touch(target, "end");
+    await expect(page.getByTestId("mobile-transform-pose")).not.toHaveText(before ?? "");
+    expect(await calls(page)).toEqual([]);
+  });
+});
