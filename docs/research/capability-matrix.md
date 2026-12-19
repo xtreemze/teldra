@@ -1,5 +1,7 @@
 # Capability matrix: Sweet Home 3D, Blender + Bonsai, Teldra
 
+For current Studio scope and release gates, see [Studio parity with Sweet Home 3D](studio-sweet-home-3d-parity.md). This matrix is the historical benchmark.
+
 Research for #125 (Blender/Bonsai interoperability) and #135 (SH3D 21D parity). Written 2026-11-19 against
 `main` at 3c7ae06. Nothing here changes canonical contracts; it records what was run, what was observed
 and which gaps are tracked.
