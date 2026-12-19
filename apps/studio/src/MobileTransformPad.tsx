@@ -2,7 +2,7 @@ import {createEffect, createSignal, onCleanup, Show} from "solid-js";
 import type {FurnitureGeometryScale, FurnitureWorldPose} from "@teldra/application";
 import {touchTransformPose, touchScalePreview, type ScaleAxis, type TouchPoint, type TouchTransformMode, type WorldAxis} from "./mobile-transform";
 import "./MobileTransformPad.css";
-import {signalMobileTone} from "./mobile-feedback";
+import {signalMobileFeedback, signalMobileTone, stopMobileFeedback} from "./mobile-feedback";
 
 interface MobileTransformPadProps {
   readonly mode: TouchTransformMode;
@@ -39,7 +39,8 @@ export function MobileTransformPad(props: MobileTransformPadProps) {
   const [announcement, setAnnouncement] = createSignal("");
   const [active, setActive] = createSignal(false);
   const [expanded, setExpanded] = createSignal(props.startExpanded ?? false);
-  let lastCue = 0;
+  let lastSound = -Infinity;
+  let lastSnap = -Infinity;
   const contacts = new Map<number, TouchPoint>();
   let gesture: {
     ids: readonly [number, number];
@@ -51,15 +52,17 @@ export function MobileTransformPad(props: MobileTransformPadProps) {
     lastDelta: number;
   } | null = null;
 
-  const cue = (frequency = 490) => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cueSound = (frequency = 490) => {
+    if (!sound()) return;
     const now = performance.now();
-    if (now - lastCue < 65) return;
-    lastCue = now;
-    if (haptics()) {
-      try { navigator.vibrate?.(8); } catch { /* Unsupported devices remain silent. */ }
-    }
-    if (sound()) signalMobileTone(frequency, true);
+    if (now - lastSound < 65) return;
+    lastSound = now;
+    signalMobileTone(frequency, true);
+  };
+  const cueSnap = () => {
+    const now = performance.now();
+    if (!haptics() || now - lastSnap < 100) return;
+    if (signalMobileFeedback("snap", true)) lastSnap = now;
   };
 
   // Restore only the in-progress gesture, not an already completed preview:
@@ -101,7 +104,7 @@ export function MobileTransformPad(props: MobileTransformPadProps) {
         bucket: 0, lastDelta: props.mode === "scale" ? 1 : 0};
       setActive(true);
       setAnnouncement("Two-finger editing preview active.");
-      cue();
+      cueSound();
     } else if (contacts.size > 2) {
       // A third touch is ambiguous. Restore the pre-gesture draft, not a
       // partially changed preview, and require every finger to lift first.
@@ -126,7 +129,7 @@ export function MobileTransformPad(props: MobileTransformPadProps) {
       props.onScalePreview(result.scale);
       setLabel("Scale " + scaleAxis().toUpperCase() + ": " + (result.ratio * 100).toFixed(1) + "% of gesture start · preview only");
       const bucket = Math.round((result.ratio - 1) / 0.05);
-      if (bucket !== gesture.bucket) { gesture.bucket = bucket; cue(510); }
+      if (bucket !== gesture.bucket) { gesture.bucket = bucket; cueSound(510); }
       return;
     }
     const snap = mode === "rotate" ? props.rotationSnap : props.translationSnap;
@@ -140,7 +143,11 @@ export function MobileTransformPad(props: MobileTransformPadProps) {
       " · preview only");
     const bucketSize = snap > 0 ? snap : (mode === "rotate" ? Math.PI / 12 : 0.1);
     const bucket = Math.round(result.delta / bucketSize);
-    if (bucket !== gesture.bucket) { gesture.bucket = bucket; cue(510); }
+    if (bucket !== gesture.bucket) {
+      gesture.bucket = bucket;
+      cueSound(510);
+      if (snap > 0) cueSnap();
+    }
   };
   const up = (event: PointerEvent) => {
     if (!contacts.has(event.pointerId)) return;
@@ -150,7 +157,7 @@ export function MobileTransformPad(props: MobileTransformPadProps) {
       gesture = null;
       setActive(false);
       setAnnouncement("Preview ready. Apply placement to commit, or Cancel to discard.");
-      cue(620);
+      cueSound(620);
     }
     if (!contacts.size) gesture = null;
   };
@@ -207,11 +214,11 @@ export function MobileTransformPad(props: MobileTransformPadProps) {
     </div>
     </div>
     <div class="teldra-mobile-transform-pad__actions" role="group" aria-label="Touch transform actions">
-      <button type="button" onClick={() => { cue(680); props.onApply(); }}>Apply</button>
-      <button type="button" onClick={() => { cue(320); props.onCancel(); }}>Cancel</button>
+      <button type="button" onClick={() => { cueSound(680); props.onApply(); }}>Apply</button>
+      <button type="button" onClick={() => { cueSound(320); props.onCancel(); }}>Cancel</button>
     </div>
     <Show when={expanded()}><div class="teldra-mobile-transform-pad__feedback">
-      <label><input type="checkbox" checked={haptics()} onChange={e => { setLocalHaptics(e.currentTarget.checked); props.onHapticsChange?.(e.currentTarget.checked); }} />Haptics</label>
+      <label><input type="checkbox" checked={haptics()} onChange={e => { const enabled = e.currentTarget.checked; if (!enabled) stopMobileFeedback(); setLocalHaptics(enabled); props.onHapticsChange?.(enabled); }} />Haptics</label>
       <label><input type="checkbox" checked={sound()} onChange={e => { setLocalSound(e.currentTarget.checked); props.onSoundChange?.(e.currentTarget.checked); }} />Sound</label>
       <span>Numeric editing remains available in Inspector</span>
     </div></Show>

@@ -8,7 +8,7 @@ import { transformShortcut, numericFurniturePose, numericFurnitureScale, type Tr
 import { SelectedDeviceLiveState } from "./SelectedDeviceLiveState";
 import { SpatialEdit } from "./SpatialEdit";
 import { WallPlanDraft } from "./WallPlanDraft";
-import { signalMobileFeedback, signalMobileSound } from "./mobile-feedback";
+import { signalMobileFeedback, signalMobileSound, stopMobileFeedback } from "./mobile-feedback";
 import { readMobileFeedbackPreferences, writeMobileFeedbackPreferences } from "./mobile-feedback-preferences";
 import { MobileTransformPad } from "./MobileTransformPad";
 import { MobileSheetHandle, type MobileSheetDetent } from "./MobileSheetHandle";
@@ -76,6 +76,7 @@ export function StudioSelectionWorkspace(
   const [mobileHapticsEnabled, setMobileHapticsEnabled] = createSignal(initialFeedback.hapticsEnabled);
   const [mobileSoundEnabled, setMobileSoundEnabled] = createSignal(initialFeedback.soundEnabled);
   const setHapticsPreference = (enabled: boolean) => {
+    if (!enabled) stopMobileFeedback();
     setMobileHapticsEnabled(enabled);
     writeMobileFeedbackPreferences({hapticsEnabled: enabled, soundEnabled: mobileSoundEnabled()});
   };

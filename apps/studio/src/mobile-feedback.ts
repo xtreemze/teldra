@@ -1,27 +1,42 @@
 /** Optional tactile confirmation for touch input. Never a prerequisite to an action. */
-export type MobileFeedback = "select" | "menu" | "edit" | "applied" | "error";
+export type MobileFeedback = "select" | "menu" | "edit" | "snap" | "applied" | "error";
 
 export function feedbackPattern(kind: MobileFeedback): readonly number[] {
   switch (kind) {
     case "select": return [10];
     case "menu": return [15];
     case "edit": return [15];
+    case "snap": return [8];
     case "applied": return [12, 45, 12];
     case "error": return [25, 55, 25];
   }
 }
 
+let vibrationEndsAt = 0;
+
 /** Browser vibration is best-effort and unavailable on some mobile browsers. */
 export function signalMobileFeedback(kind: MobileFeedback, enabled = true): boolean {
   if (!enabled || typeof window === "undefined" || typeof navigator === "undefined" ||
-      !window.matchMedia?.("(pointer: coarse)").matches || typeof navigator.vibrate !== "function") {
+      !window.matchMedia?.("(pointer: coarse)").matches ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
+      typeof navigator.vibrate !== "function") {
     return false;
   }
   try {
-    return navigator.vibrate([...feedbackPattern(kind)]);
+    const pattern = feedbackPattern(kind);
+    const accepted = navigator.vibrate([...pattern]);
+    if (accepted) vibrationEndsAt = performance.now() + pattern.reduce((sum, duration) => sum + duration, 0);
+    return accepted;
   } catch {
     return false;
   }
+}
+
+/** Cancel only an unfinished signal accepted by this page. */
+export function stopMobileFeedback(): void {
+  if (vibrationEndsAt <= performance.now()) return;
+  vibrationEndsAt = 0;
+  try { if (typeof navigator !== "undefined") navigator.vibrate?.(0); } catch { /* Optional, just like starting. */ }
 }
 
 /**
@@ -36,6 +51,7 @@ export function soundFrequency(kind: MobileFeedback): number {
     case "select": return 500;
     case "menu": return 460;
     case "edit": return 560;
+    case "snap": return 510;
     case "applied": return 660;
     case "error": return 260;
   }
