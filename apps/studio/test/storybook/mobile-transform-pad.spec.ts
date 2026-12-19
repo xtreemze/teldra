@@ -124,7 +124,7 @@ test("switching modes during a pinch restores the previous mapped geometry scale
 });
 
 test.describe("optional tactile feedback", () => {
-  test.use({hasTouch: true, isMobile: true});
+  test.use({hasTouch: true, isMobile: true, viewport: {width: 390, height: 844}});
 
   const installMotorProbe = async (page: import("@playwright/test").Page) => {
     await page.addInitScript(() => {
