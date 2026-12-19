@@ -35,3 +35,7 @@
 .teldra-plan-view__numeric h4 { flex-basis: 100%; margin: 0; }
 .teldra-plan-view__numeric h4 small { color: #a8b5c4; font-weight: 400; }
 .teldra-plan-view__numeric p { flex-basis: 100%; }
+
+.teldra-plan-view__canvas[data-tool="measure"],
+.teldra-plan-view__canvas[data-tool="measure"] .teldra-plan-view__wall { cursor: crosshair; }
+.teldra-plan-view__ruler line, .teldra-plan-view__ruler circle { stroke: #ffd479; stroke-width: 2; fill: #0f1a22; }

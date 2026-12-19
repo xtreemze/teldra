@@ -53,8 +53,11 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
   const [preview, setPreview] = createSignal<readonly IfcWallChange[] | null>(null);
   const plan = createMemo(() => { const base = basePlan(), changes = preview(); return base && changes ? overlayWallChanges(base, changes) : base; });
 
-  const [tool, setTool] = createSignal<"select" | "draw">("select");
+  const [tool, setTool] = createSignal<"select" | "draw" | "measure">("select");
   const [info, setInfo] = createSignal("Select a wall, or choose Draw wall. Escape cancels the current gesture.");
+  type Ruler = { readonly start: PlanPoint; readonly end: PlanPoint | null };
+  const [ruler, setRuler] = createSignal<Ruler | null>(null);
+  const [rulerCursor, setRulerCursor] = createSignal<PlanPoint | null>(null);
   const [refusal, setRefusal] = createSignal<string | null>(null);
   const [gridEnabled, setGridEnabled] = createSignal(true);
   const [gridMetres, setGridMetres] = createSignal<number>(0.25);
@@ -117,6 +120,21 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
     suppressNextClick = true; window.setTimeout(() => { suppressNextClick = false; }, 0);
     return true;
   };
+  const rulerInstructions = "Pick the first point. With the plan focused, use arrows to move and Enter to mark a point. Escape clears.";
+  const clearRuler = () => { setRuler(null); setRulerCursor(null); setSnap(null); };
+  const changeTool = (next: ReturnType<typeof tool>) => {
+    cancelGesture();
+    clearRuler();
+    setRefusal(null);
+    setTool(next);
+    setInfo(next === "measure" ? rulerInstructions : next === "draw" ? "Click the wall start point." : "Select a wall, or choose Draw wall or Measure.");
+    if (next === "measure") svg?.focus();
+  };
+  createComputed(on(() => storey()?.globalId, () => {
+    clearRuler();
+    if (tool() === "measure") setInfo(rulerInstructions);
+  }, { defer: true }));
+
   const onWindowKey = (event: KeyboardEvent) => {
     if (event.key === "Escape") { if (cancelGesture()) event.preventDefault(); return; }
     if (onGestureKey(event)) { event.preventDefault(); event.stopPropagation(); }
@@ -130,9 +148,54 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
     segments: wallSegments(basePlan()?.walls ?? [], excludedWalls),
   });
 
+  const distance = (a: PlanPoint, b: PlanPoint) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const pickRulerPoint = (point: PlanPoint) => {
+    const current = ruler();
+    if (!current || current.end) {
+      setRuler({ start: point, end: null });
+      setInfo("Pick the second point. Escape clears.");
+    } else {
+      setRuler({ start: current.start, end: point });
+      setInfo(`Measured ${fmt(distance(current.start, point))} m. Pick a point to start again, or press Escape to clear.`);
+    }
+    setRulerCursor(point);
+  };
+  const measurePointer = (event: PointerEvent) => {
+    const vp = viewport(), screen = svg.getScreenCTM();
+    if (!vp || !screen) return null;
+    const at = new DOMPoint(event.clientX, event.clientY).matrixTransform(screen.inverse());
+    // Reuse grid/wall snaps, but never silently force the ruler to an angle.
+    const result = snapPlanPoint(planToCanonical(vp, [at.x, at.y]), snapOptions(null, new Set(), []));
+    setSnap(result);
+    setRulerCursor(result.point);
+    return result.point;
+  };
+  const rulerKey = (event: KeyboardEvent) => {
+    const vp = viewport();
+    if (tool() !== "measure" || !vp || event.target !== svg) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      pickRulerPoint(rulerCursor() ?? vp.centre);
+      return;
+    }
+    const direction: Record<string, PlanPoint> = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+    const delta = direction[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    const origin = rulerCursor() ?? vp.centre;
+    const step = gridMetres() * (event.shiftKey ? 10 : 1);
+    const at: PlanPoint = [
+      Math.min(vp.centre[0] + vp.width / 2 / vp.pixelsPerMetre, Math.max(vp.centre[0] - vp.width / 2 / vp.pixelsPerMetre, origin[0] + delta[0] * step)),
+      Math.min(vp.centre[1] + vp.height / 2 / vp.pixelsPerMetre, Math.max(vp.centre[1] - vp.height / 2 / vp.pixelsPerMetre, origin[1] + delta[1] * step)),
+    ];
+    setSnap(null);
+    setRulerCursor(at);
+    setInfo(`Cursor: ${fmt(at[0])}, ${fmt(at[1])} m. Enter marks this point.`);
+  };
+
   // ---- select tool: endpoint + whole-wall drags
   const beginEndpointDrag = (wall: PlanWall, end: WallEndName, event: PointerEvent) => {
-    if (drag || !event.isPrimary) return;
+    if (tool() === "measure" || drag || !event.isPrimary) return;
     event.preventDefault(); event.stopPropagation();
     drag = { kind: "endpoint", pointerId: event.pointerId, wall, end, op: null };
     setDragging("endpoint");
@@ -218,6 +281,13 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
   };
   const pointerDownCanvas = (event: PointerEvent) => {
     if (!event.isPrimary || drag || !viewport()) return;
+    if (tool() === "measure") {
+      if (event.button !== 0) return;
+      svg.focus();
+      const at = measurePointer(event);
+      if (at) pickRulerPoint(at);
+      return;
+    }
     if (tool() === "select") { if (selected()) { select(null); setInfo("Selection cleared."); } return; }
     if (!storey()) return;
     const raw = toCanonical(event);
@@ -234,6 +304,7 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
   const pointerMoveCanvas = (event: PointerEvent) => {
     if (drag) { moveDrag(event); return; }
     if (!viewport()) return;
+    if (tool() === "measure") { if (event.isPrimary) measurePointer(event); return; }
     if (tool() === "draw") updateGesture(toCanonical(event));
     else lastRaw = toCanonical(event);
   };
@@ -317,12 +388,19 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
   const wallLabel = (wall: PlanWall) => `${wall.name}, ${fmt(wall.length)} m long, ${fmt(wall.thickness)} m thick${wall.hostsOpenings ? ", hosts an opening" : ""}`;
 
   return <section class="teldra-plan-view" aria-label="Storey plan editor" onKeyDown={(event) => {
-    if ((event.key === "Delete" || event.key === "Backspace") && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) && selectedWall()) { event.preventDefault(); deleteSelected(); }
+    if (tool() === "measure" && event.key === "Escape" && !(event.target instanceof HTMLSelectElement)) {
+      event.preventDefault();
+      clearRuler();
+      setInfo(rulerInstructions);
+      return;
+    }
+    if (tool() !== "measure" && (event.key === "Delete" || event.key === "Backspace") && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) && selectedWall()) { event.preventDefault(); deleteSelected(); }
   }}>
     <div class="teldra-plan-view__toolbar" role="toolbar" aria-label="Plan editing tools">
-      <button type="button" aria-pressed={tool() === "select"} onClick={() => { cancelGesture(); setTool("select"); }}>Select</button>
-      <button type="button" aria-pressed={tool() === "draw"} onClick={() => { setTool("draw"); setInfo("Click the wall start point."); }}>Draw wall</button>
-      <button type="button" disabled={!selectedWall()} onClick={deleteSelected}>Delete wall</button>
+      <button type="button" aria-pressed={tool() === "select"} onClick={() => changeTool("select")}>Select</button>
+      <button type="button" aria-pressed={tool() === "draw"} onClick={() => changeTool("draw")}>Draw wall</button>
+      <button type="button" aria-pressed={tool() === "measure"} disabled={!plan()} onClick={() => changeTool("measure")}>Measure</button>
+      <button type="button" disabled={tool() === "measure" || !selectedWall()} onClick={deleteSelected}>Delete wall</button>
       <button type="button" disabled={!history().canUndo} onClick={undo}>Undo</button>
       <button type="button" disabled={!history().canRedo} onClick={redo}>Redo</button>
       <button type="button" onClick={fit}>Fit</button>
@@ -354,11 +432,11 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
     </Show>
     <Show when={plan()} fallback={<p class="teldra-plan-view__empty">This model has no storey to plan.</p>}>{(current) =>
       <svg ref={svg} class="teldra-plan-view__canvas" data-tool={tool()} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width={WIDTH} height={HEIGHT}
-        role="group" aria-label={`Plan of ${current().storey.name}. Units are metres.`}
+        role="group" tabindex={tool() === "measure" ? 0 : undefined} onKeyDown={rulerKey} aria-label={`Plan of ${current().storey.name}. Units are metres.`}
         onPointerDown={pointerDownCanvas} onPointerMove={pointerMoveCanvas}
         onPointerUp={(event) => endDrag(event, false)} onPointerCancel={(event) => endDrag(event, true)}
         onClick={(event) => { if (suppressNextClick) event.stopPropagation(); }}
-        onPointerLeave={() => { if (!drag) setSnap(null); }}>
+        onPointerLeave={() => { if (!drag) setSnap(null); if (tool() === "measure") setRulerCursor(null); }}>
         <defs>
           <pattern id={`${uid}-grid`} width={gridStep()} height={gridStep()} patternUnits="userSpaceOnUse"
             x={current().viewport.width / 2 - current().viewport.centre[0] * current().viewport.pixelsPerMetre}
@@ -372,12 +450,13 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
           <polygon points={points(space.planFootprint)} />
           <text x={centroid(space.planFootprint)[0]} y={centroid(space.planFootprint)[1]} text-anchor="middle">{space.name}</text>
         </g>}</For>
-        <For each={current().walls}>{(wall) => <g class="teldra-plan-view__wall" role="button" tabindex="0"
+        <For each={current().walls}>{(wall) => <g class="teldra-plan-view__wall" role="button" tabindex={tool() === "measure" ? -1 : 0}
           data-testid={`plan-wall-${wall.ifcGlobalId}`} data-ifc-global-id={wall.ifcGlobalId} data-canonical-id={wall.canonicalId ?? undefined}
           data-selected={wall.ifcGlobalId === selected() ? "true" : "false"} data-preview={wall.preview ? "true" : "false"} data-hosted={wall.hostsOpenings ? "true" : "false"}
           aria-label={wallLabel(wall)} aria-pressed={wall.ifcGlobalId === selected()}
           onPointerDown={(event) => beginWallDrag(wall, event)}
           onKeyDown={(event) => {
+            if (tool() === "measure") return;
             if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(wall.ifcGlobalId); setInfo(`Selected ${wall.name}.`); }
             else if (wall.ifcGlobalId === selected() && !wall.preview) arrow(event, wall, "wall");
           }}>
@@ -390,7 +469,7 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
           const at = link.end === "start" ? wall.planStart : wall.planEnd;
           return <circle class="teldra-plan-view__joint" r="4" cx={at[0]} cy={at[1]} data-joint={`${wall.ifcGlobalId}:${link.end}`} pointer-events="none" />;
         }}</For>}</For>
-        <Show when={displayedSelected()}>{(wall) => <>
+        <Show when={tool() !== "measure" && displayedSelected()}>{(wall) => <>
           <For each={["start", "end"] as const}>{(end) => {
             const pos = () => (end === "start" ? wall().planStart : wall().planEnd);
             return <circle class="teldra-plan-view__handle" role="button" tabindex="0" r="7" cx={pos()[0]} cy={pos()[1]}
@@ -407,6 +486,29 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
             return <text class="teldra-plan-view__dimension" data-testid="plan-thickness-label" x={mx + (mx - cx) / d * 14} y={my + (my - cy) / d * 14 + 4} text-anchor="middle">t {fmt(wall().thickness)} m</text>;
           })()}
         </>}</Show>
+        <Show when={tool() === "measure"}>
+          {(() => {
+            const toPlan = (p: PlanPoint): PlanPoint => {
+              const vp = current().viewport;
+              return [vp.width / 2 + (p[0] - vp.centre[0]) * vp.pixelsPerMetre, vp.height / 2 - (p[1] - vp.centre[1]) * vp.pixelsPerMetre];
+            };
+            const start = () => ruler()?.start;
+            const end = () => ruler()?.end ?? rulerCursor();
+            return <g class="teldra-plan-view__ruler" pointer-events="none" aria-hidden="true">
+              <Show when={start()}>{(a) => <circle cx={toPlan(a())[0]} cy={toPlan(a())[1]} r="4" />}</Show>
+              <Show when={end()}>{(b) => <circle cx={toPlan(b())[0]} cy={toPlan(b())[1]} r="4" />}</Show>
+              <Show when={start() && end()}>{(b) => {
+                const a = () => start()!;
+                return <>
+                  <line data-testid="plan-ruler-line" x1={toPlan(a())[0]} y1={toPlan(a())[1]} x2={toPlan(b())[0]} y2={toPlan(b())[1]} />
+                  <text class="teldra-plan-view__dimension" data-testid="plan-ruler-distance"
+                    x={(toPlan(a())[0] + toPlan(b())[0]) / 2} y={Math.max(14, (toPlan(a())[1] + toPlan(b())[1]) / 2 - 9)}
+                    text-anchor="middle">{fmt(distance(a(), b()))} m</text>
+                </>;
+              }}</Show>
+            </g>;
+          })()}
+        </Show>
         <Show when={snap() && snap()!.kind !== "none"}>
           {(() => { const s = snap()!; const vp = () => current().viewport;
             const x = () => vp().width / 2 + (s.point[0] - vp().centre[0]) * vp().pixelsPerMetre;
@@ -432,7 +534,7 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
     <p class="teldra-plan-view__message" role="status" data-testid="plan-message">{info()}</p>
     <Show when={refusal()}><p class="teldra-plan-view__refusal" role="alert" data-testid="plan-refusal">{refusal()}</p></Show>
     <Show when={source().unreadable?.length}><p class="teldra-plan-view__message">{source().unreadable!.length} IFC element(s) could not be drawn (unsupported geometry) and are not editable here.</p></Show>
-    <Show when={selectedWall()}>{(wall) => <form class="teldra-plan-view__numeric" aria-label={`Dimensions of ${wall().name}`} onSubmit={(event) => event.preventDefault()}>
+    <Show when={tool() !== "measure" && selectedWall()}>{(wall) => <form class="teldra-plan-view__numeric" aria-label={`Dimensions of ${wall().name}`} onSubmit={(event) => event.preventDefault()}>
       <h4>{wall().name} <small>{wall().ifcGlobalId}</small></h4>
       <Show when={wall().hostsOpenings}><p class="teldra-plan-view__hosted">This wall hosts a door or window opening. Edits are refused until opening re-hosting is supported.</p></Show>
       <NumberField wall={wall()} field="length" label="Length (m)" />

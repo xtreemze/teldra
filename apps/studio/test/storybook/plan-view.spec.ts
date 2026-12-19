@@ -191,3 +191,38 @@ test("plan view has no accessibility violations with a selection", async ({ page
     .disableRules(["landmark-one-main", "page-has-heading-one"]).analyze();
   expect(golden.violations).toEqual([]);
 });
+
+test("Measure snaps a temporary ruler to wall endpoints without editing IFC", async ({ page }) => {
+  await openStory(page, "connected");
+  await wall(page, A).click();
+  const start = await centre(page.getByTestId("plan-handle-start"));
+  const end = await centre(page.getByTestId("plan-handle-end"));
+  await page.getByRole("button", { name: "Measure", exact: true }).click();
+  await page.mouse.click(start.x, start.y);
+  await page.mouse.move(end.x, end.y);
+  await expect(page.getByTestId("plan-ruler-distance")).toHaveText("4 m");
+  await page.mouse.click(end.x, end.y);
+  await expect(page.getByTestId("plan-message")).toContainText("Measured 4 m");
+  await page.keyboard.press("Delete");
+  await expect(page.getByTestId("commit-count")).toHaveText("0");
+  await expect(page.getByTestId("plan-history")).toHaveText("0 undo / 0 redo");
+  await expect(page.getByTestId("selected-wall")).toHaveText(A);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("plan-ruler-line")).toHaveCount(0);
+});
+
+test("Measure supports a keyboard-only diagonal and clears on mode change", async ({ page }) => {
+  await openStory(page, "connected");
+  const button = page.getByRole("button", { name: "Measure", exact: true });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("group", { name: /^Plan of / })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("plan-message")).toContainText("Measured 0.354 m");
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await expect(page.getByTestId("plan-ruler-line")).toHaveCount(0);
+  await expect(page.getByTestId("commit-count")).toHaveText("0");
+});
