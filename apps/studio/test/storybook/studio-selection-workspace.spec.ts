@@ -240,3 +240,43 @@ test("a project without an editable IFC scene says it is read-only and blocks Ad
   await expect(tools.getByRole("button", {name: "Add object", exact: true})).toBeDisabled();
   await expect(page.getByTestId("add-blocked-reason")).toContainText("read-only");
 });
+
+
+test("a dismissed desktop inspector stays closed as the user selects, and Escape restores focus", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/iframe.html?id=studio-selectionworkspace--golden-home&viewMode=story");
+  await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+
+  const inspector = page.getByTestId("desktop-inspector-trigger");
+  const panel = page.locator("#teldra-object-panel");
+  const x = page.getByTestId("workspace-projected-x");
+  const y = page.getByTestId("workspace-projected-y");
+  await expect(x).not.toHaveText("pending");
+  await expect(y).not.toHaveText("pending");
+  const wallPoint = { x: Number(await x.textContent()), y: Number(await y.textContent()) };
+  await page.mouse.click(wallPoint.x, wallPoint.y);
+  await expect(panel).toBeVisible();
+
+  await inspector.click();
+  await expect(inspector).toHaveAttribute("aria-expanded", "false");
+  await expect(panel).toBeHidden();
+  const lamp = page.getByRole("list", { name: "Devices", exact: true })
+    .getByRole("button", { name: /Living room floor lamp/ });
+  await lamp.click();
+  await expect(lamp).toHaveAttribute("aria-pressed", "true");
+  await expect(panel).toBeHidden();
+  await page.mouse.click(wallPoint.x, wallPoint.y);
+  await expect(page.getByTestId("workspace-selected-canonical-id")).toHaveText("wall:fixture");
+  await expect(panel).toBeHidden();
+
+  await lamp.click();
+  await inspector.click();
+  await expect(inspector).toHaveAttribute("aria-expanded", "true");
+  const name = panel.getByRole("textbox", { name: "Device name" });
+  await name.focus();
+  await name.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(inspector).toBeFocused();
+  await expect(lamp).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("project-dirty-state")).toHaveText("Saved");
+});

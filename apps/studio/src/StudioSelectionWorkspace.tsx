@@ -54,6 +54,8 @@ export function StudioSelectionWorkspace(
     Boolean(props.controller.selectedCanonicalId) &&
     (typeof window === "undefined" || !window.matchMedia("(max-width: 48rem)").matches),
   );
+  // Match desktop viewport picks to the user’s explicit inspector choice.
+  let desktopInspectorDismissed = false;
   const [search, setSearch] = createSignal("");
   const [wallDraftOpen, setWallDraftOpen] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
@@ -140,7 +142,7 @@ export function StudioSelectionWorkspace(
       if (window.matchMedia("(max-width: 48rem)").matches) {
         setSceneOpen(false);
         setInspectorOpen(false);
-      } else {
+      } else if (!desktopInspectorDismissed) {
         setInspectorOpen(true);
       }
       tactile("select");
@@ -614,7 +616,20 @@ export function StudioSelectionWorkspace(
   onMount(() => {
     const compact = () => window.matchMedia("(max-width: 48rem)").matches;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (!compact() || event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (!compact()) {
+        const trigger = workspaceRoot.querySelector<HTMLButtonElement>('[data-testid="desktop-inspector-trigger"]');
+        const panel = workspaceRoot.querySelector("#teldra-object-panel");
+        const target = event.target;
+        if (!inspectorOpen() || editingFurniture() || transformModal() || addOpen() || deleteConfirm() ||
+            !(target instanceof Node) || (target !== trigger && !panel?.contains(target))) return;
+        event.preventDefault();
+        event.stopPropagation();
+        desktopInspectorDismissed = true;
+        setInspectorOpen(false);
+        trigger?.focus();
+        return;
+      }
       // Close a navigation surface before the IFC Escape handler can cancel a draft.
       let trigger = '[data-testid="mobile-scene-trigger"]';
       if (mobileViewOpen()) {
@@ -714,7 +729,7 @@ export function StudioSelectionWorkspace(
       </Show>
       <div class="teldra-studio-selection-workspace__project-actions" role="group" aria-label="Project actions">
         <button type="button" aria-expanded={sceneOpen()} aria-controls="teldra-scene-panel" onClick={() => {setSceneOpen(!sceneOpen()); if (window.matchMedia("(max-width: 48rem)").matches) setInspectorOpen(false);}}><StudioIcon name="scene" /> Scene</button>
-        <button type="button" aria-expanded={inspectorOpen()} aria-controls="teldra-object-panel" onClick={() => {setInspectorOpen(!inspectorOpen()); if (window.matchMedia("(max-width: 48rem)").matches) setSceneOpen(false);}}><StudioIcon name="inspector" /> Inspector</button>
+        <button type="button" data-testid="desktop-inspector-trigger" aria-expanded={inspectorOpen()} aria-controls="teldra-object-panel" onClick={() => {const open = !inspectorOpen(); desktopInspectorDismissed = !open; setInspectorOpen(open); if (window.matchMedia("(max-width: 48rem)").matches) setSceneOpen(false);}}><StudioIcon name="inspector" /> Inspector</button>
         <output aria-live="polite" data-testid={selectedDevice() ? "project-dirty-state" : undefined}>{dirty() ? "Unsaved changes" : "Saved"}</output>
         <button type="button" disabled={!history().canUndo || editingFurniture()} onClick={() => changeHistory("undo")}><StudioIcon name="undo" /> Undo</button>
         <button type="button" disabled={!history().canRedo || editingFurniture()} onClick={() => changeHistory("redo")}><StudioIcon name="redo" /> Redo</button>
