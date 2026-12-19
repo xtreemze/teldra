@@ -11,7 +11,7 @@ export interface CanvasTouchPoint {
   readonly pointerType?: "touch" | "pen";
 }
 export type CanvasGestureIntent =
-  | {readonly type: "longpress" | "doubletap"; readonly x: number; readonly y: number}
+  | {readonly type: "longpress" | "tap" | "doubletap"; readonly x: number; readonly y: number}
   | {readonly type: "undo" | "redo"};
 
 interface Contact {
@@ -25,6 +25,7 @@ interface Contact {
 type Session = "single" | "multi" | "three" | "blocked" | "held" | null;
 interface RecentTap { readonly x: number; readonly y: number; readonly time: number; readonly pointerType: "touch" | "pen" }
 const MOVE_TOLERANCE = 10;
+const TAP_MOVE_TOLERANCE = 5;
 const HOLD_MS = 480;
 const DOUBLE_TAP_MS = 320;
 const SWIPE_MS = 850;
@@ -134,18 +135,22 @@ export class CanvasGestureArbiter {
       this.suppressUntil = Math.max(this.suppressUntil, p.time + 500);
     } else if (this.session === "single" && this.contacts.size === 1 &&
       p.time - c.startedAt <= 300 &&
-      Math.hypot(c.x - c.startX, c.y - c.startY) <= MOVE_TOLERANCE) {
+      Math.hypot(c.x - c.startX, c.y - c.startY) <= TAP_MOVE_TOLERANCE) {
       const last = this.recentTap;
       if (last && last.pointerType === c.pointerType && p.time - last.time <= DOUBLE_TAP_MS &&
         Math.hypot(p.x - last.x, p.y - last.y) <= 28) {
         intent = {type: "doubletap", x: p.x, y: p.y};
         this.recentTap = null;
-        this.suppressUntil = Math.max(this.suppressUntil, p.time + 350);
       } else {
+        intent = {type: "tap", x: p.x, y: p.y};
         this.recentTap = {x: p.x, y: p.y, time: p.time, pointerType: c.pointerType};
       }
     }
-    if (this.session !== "single") {
+    // Compact-canvas selection is owned by pointer release, not its optional
+    // browser compatibility click. Reject fallback picks on non-tap releases.
+    if (intent?.type === "tap" || intent?.type === "doubletap") {
+      this.suppressUntil = Math.max(this.suppressUntil, p.time + 350);
+    } else {
       this.recentTap = null;
       this.suppressUntil = Math.max(this.suppressUntil, p.time + 350);
     }

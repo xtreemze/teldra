@@ -150,6 +150,9 @@ export function StudioSelectionWorkspace(
   };
 
   const selectRenderIdentity = (identity: TwinRenderIdentity | null) => {
+    // The active IFC transform owns the canvas until Apply or Cancel.
+    // Background taps and generated clicks must not discard its draft.
+    if (editingFurniture() || transformModal()) return;
     if (identity && props.controller.isSceneStale(identity.canonicalId)) {
       // The mesh under the pointer shows geometry that no longer matches canonical IFC: do not act on it.
       setTransformMessage("That object's 3D geometry is out of date. Rebuild the 3D view before selecting it.");

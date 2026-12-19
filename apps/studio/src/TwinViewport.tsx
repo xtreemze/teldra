@@ -92,6 +92,7 @@ export function TwinViewport(props: TwinViewportProps) {
     // Capture-phase click suppression runs ahead of runtime.onPick().
     const gestures = new CanvasGestureArbiter();
     let holdTimer: ReturnType<typeof setTimeout> | undefined;
+    let lastDirectTapId: string | null = null;
     const enabled = () => !props.gesturesDisabled &&
       window.matchMedia("(max-width: 48rem)").matches;
     const clearHold = () => {
@@ -105,16 +106,23 @@ export function TwinViewport(props: TwinViewportProps) {
         return;
       }
       const picked = runtime.pick(intent.x, intent.y);
-      if (!picked) return;
       if (intent.type === "longpress") {
-        props.onTouchGesture?.("menu", picked);
+        lastDirectTapId = null;
+        if (picked) props.onTouchGesture?.("menu", picked);
       } else {
         // Explicit null means the owner cleared selection. Only undefined
         // opts into the viewport's internal selection fallback.
         const selectedId = props.selectedCanonicalId === undefined
           ? selected()?.canonicalId ?? null : props.selectedCanonicalId;
-        if (picked.canonicalId === selectedId && runtime.fit(picked.canonicalId))
+        if (intent.type === "doubletap" && picked && picked.canonicalId === lastDirectTapId &&
+            picked.canonicalId === selectedId && runtime.fit(picked.canonicalId)) {
+          lastDirectTapId = null;
           props.onTouchGesture?.("frame", picked);
+        } else {
+          lastDirectTapId = intent.type === "tap" ? picked?.canonicalId ?? null : null;
+          setSelected(picked);
+          props.onSelect?.(picked);
+        }
       }
     };
     const touchPoint = (event: PointerEvent) => ({
@@ -122,7 +130,7 @@ export function TwinViewport(props: TwinViewportProps) {
       time: performance.now(), pointerType: event.pointerType === "pen" ? "pen" as const : "touch" as const,
     });
     const onDown = (event: PointerEvent) => {
-      if (!["touch", "pen"].includes(event.pointerType) || !enabled() || event.target !== canvas) return;
+      if (!["touch", "pen"].includes(event.pointerType) || event.button !== 0 || !enabled() || event.target !== canvas) return;
       gestures.down(touchPoint(event));
       clearHold();
       if (gestures.activeContacts === 1) {
@@ -149,10 +157,9 @@ export function TwinViewport(props: TwinViewportProps) {
     };
     const onCancel = (event: PointerEvent) => {
       if (!["touch", "pen"].includes(event.pointerType)) return;
-      gestures.abort(performance.now());
-      clearHold();
+      reset();
     };
-    const reset = () => { gestures.abort(performance.now()); clearHold(); };
+    const reset = () => { gestures.abort(performance.now()); lastDirectTapId = null; clearHold(); };
     const onVisibilityChange = () => {
       if (document.visibilityState !== "visible") reset();
     };
@@ -163,11 +170,11 @@ export function TwinViewport(props: TwinViewportProps) {
       if (event instanceof PointerEvent && event.pointerType === "mouse") return;
       // Keyboard/assistive-tech activations have no click count, unlike
       // compatibility clicks synthesized after a touch or stylus gesture.
-      if (event.detail === 0 && !(event instanceof PointerEvent)) return;
+      if (event.detail === 0 && (!(event instanceof PointerEvent) || !event.pointerType)) return;
       const source = (event as MouseEvent & {
         sourceCapabilities?: {firesTouchEvents?: boolean}
       }).sourceCapabilities;
-      if (source?.firesTouchEvents === false) return;
+      if (!(event instanceof PointerEvent) && source?.firesTouchEvents === false) return;
       event.preventDefault();
       event.stopImmediatePropagation();
     };
