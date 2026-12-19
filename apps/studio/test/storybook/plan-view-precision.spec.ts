@@ -53,7 +53,7 @@ test("draw with typed length, Tab to angle, Enter commits; Escape cancels", asyn
   await page.keyboard.press("Enter");
   await expect(page.locator(".teldra-plan-view__wall")).toHaveCount(5);
   await expect(page.getByTestId("commit-count")).toHaveText("1");
-  await expect(page.getByLabel("Length (m)", { exact: true })).toHaveValue("3");
+  await expect(page.getByLabel("Wall axis length (mm)", { exact: true })).toHaveValue("3000");
   await page.mouse.click(svg.x + 400, svg.y + 300);
   await page.mouse.move(svg.x + 450, svg.y + 300, { steps: 2 });
   await page.keyboard.type("2");
@@ -68,7 +68,7 @@ test("shows snap indicators, selection annotations, joints and grid size control
   await expect(page.locator(".teldra-plan-view__joint").first()).toBeAttached();
   await wall(page, A).click();
   await expect(page.getByTestId("plan-thickness-label")).toHaveText("t 0.2 m");
-  await expect(page.locator(".teldra-plan-view__dimension", { hasText: "4 m" })).toBeVisible();
+  await expect(page.getByTestId("plan-axis-label")).toHaveText("Wall axis · 4000 mm");
   await page.getByLabel("Grid size").selectOption("0.5");
   await page.getByRole("button", { name: "Draw wall", exact: true }).click();
   const mid = await centre(wall(page, A));

@@ -96,12 +96,13 @@ test("keyboard numeric entry resizes a wall and shows explicit refusal for inval
   await wall(page, C).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("selected-wall")).toHaveText(C);
-  const length = page.getByLabel("Length (m)", { exact: true });
-  await length.fill("3.5");
-  await length.press("Enter");
+  const length = page.getByLabel("Wall axis length (mm)", { exact: true });
+  await length.fill("3500");
+  await length.press("Tab");
+  await page.keyboard.press("Enter");
   await expect(page.getByTestId("commit-count")).toHaveText("1");
-  await expect(page.getByTestId("plan-message")).toContainText("length to 3.5 m");
-  await expect(length).toHaveValue("3.5");
+  await expect(page.getByTestId("plan-message")).toContainText("axis length to 3500 mm");
+  await expect(length).toHaveValue("3500");
   const thickness = page.getByLabel("Thickness (m)", { exact: true });
   await thickness.fill("0.3");
   await thickness.press("Tab");
@@ -122,12 +123,13 @@ test("walls hosting openings are refused with an explicit message", async ({ pag
   await openStory(page, "connected");
   await wall(page, D).click();
   await expect(page.getByText(/hosts a door or window opening/).first()).toBeVisible();
-  const length = page.getByLabel("Length (m)", { exact: true });
-  await length.fill("2");
+  const length = page.getByLabel("Wall axis length (mm)", { exact: true });
+  await length.fill("2000");
   await expect(page.getByTestId("plan-refusal")).toContainText("hosts a door or window opening");
   await length.press("Enter");
   await expect(page.getByTestId("plan-refusal")).toContainText("nothing was changed");
-  await expect(length).toHaveValue("3");
+  await length.press("Escape");
+  await expect(length).toHaveValue("3000");
   await page.getByRole("button", { name: "Delete wall", exact: true }).click();
   await expect(page.getByTestId("plan-refusal")).toContainText("hosts a door or window opening");
   await expect(page.getByTestId("commit-count")).toHaveText("0");
@@ -190,4 +192,30 @@ test("plan view has no accessibility violations with a selection", async ({ page
   const golden = await new AxeBuilder({ page }).include("#storybook-root")
     .disableRules(["landmark-one-main", "page-has-heading-one"]).analyze();
   expect(golden.violations).toEqual([]);
+});
+
+test("3,200 mm wall axis is staged until Apply, then joined walls undo together", async ({ page }) => {
+  await openStory(page, "connected");
+  await wall(page, A).click();
+  const length = page.getByLabel("Wall axis length (mm)");
+  const apply = page.getByRole("button", { name: "Apply axis length" });
+  await expect(length).toHaveValue("4000");
+  await length.fill("3200");
+  await expect(page.getByTestId("plan-axis-label")).toHaveText("Wall axis · 3200 mm");
+  await expect(wall(page, B)).toHaveAttribute("data-preview", "true");
+  await length.blur();
+  await expect(page.getByTestId("commit-count")).toHaveText("0");
+  await page.getByRole("button", { name: "Cancel axis edit" }).click();
+  await expect(length).toHaveValue("4000");
+  await length.fill("0");
+  await expect(apply).toBeDisabled();
+  await expect(page.getByTestId("commit-count")).toHaveText("0");
+  await length.fill("3200");
+  await apply.click();
+  await expect(page.getByTestId("canonical-b-start")).toHaveText("3.2,0");
+  await expect(page.getByTestId("plan-history")).toHaveText("1 undo / 0 redo");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(length).toHaveValue("4000");
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(length).toHaveValue("3200");
 });

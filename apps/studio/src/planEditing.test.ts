@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { IfcAPI } from "web-ifc";
-import { IfcWallEditor } from "@teldra/application";
+import { IfcWallEditor, straightWallFootprint } from "@teldra/application";
 import { createIfcWallAdapter, readPlanSource } from "@teldra/ifc-edit";
 import { frameStoreyPlan, overlayWallChanges, projectStoreyPlan } from "@teldra/projection";
 import {
@@ -123,4 +123,22 @@ describe("plan editing over golden-home", () => {
     const free = plan.walls.find((w) => !w.hostsOpenings && w.connections.length === 0);
     if (free) expect(tryPreview(editor, updateOp(free.ifcGlobalId, translateWall(free, [free.start[0] + 0.25, free.start[1]]))).ok).toBe(true);
   });
+});
+
+it("measures 3,200 mm on the wall axis, not the 3,050 mm clear width between synthetic returns", () => {
+  const editor = newEditor();
+  const wall = planOf(editor).walls.find((item) => item.ifcGlobalId === A)!;
+  const geometry = resizeWallLength(wall, 3.2);
+  const returns = [geometry.start[0], geometry.end[0]].map((x) =>
+    straightWallFootprint({ start: [x, 0], end: [x, 2], thicknessMetres: 0.15, heightMetres: 2.5 }));
+  const innerLeft = Math.max(...returns[0]!.map(([x]) => x));
+  const innerRight = Math.min(...returns[1]!.map(([x]) => x));
+  expect(geometry.end[0] - geometry.start[0]).toBeCloseTo(3.2);
+  expect(innerRight - innerLeft).toBeCloseTo(3.05);
+  expect(tryApply(editor, updateOp(A, geometry)).ok).toBe(true);
+  const reopened = newEditor(new Uint8Array(editor.bytes));
+  const saved = planOf(reopened).walls.find((item) => item.ifcGlobalId === A)!;
+  expect(saved.start).toEqual(geometry.start);
+  expect(saved.length).toBeCloseTo(3.2);
+  expect(planOf(reopened).walls.map((item) => item.ifcGlobalId)).toEqual(planOf(editor).walls.map((item) => item.ifcGlobalId));
 });
