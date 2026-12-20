@@ -398,14 +398,14 @@ export class StudioProjectController {
     return newId;
   }
   /**
-   * Why this object cannot be removed, decided before any click (null: removable). Same vetoes the command applies:
-   * attached twin devices, then IFC hosting (openings, fillings, dependent placements) once the IFC session is prepared.
+   * Cheap twin eligibility is available during selection. Explicit delete preflight
+   * also evaluates IFC hosting; the write command rechecks both boundaries.
    */
-  removalBlock(canonicalId: string): string | null {
+  removalBlock(canonicalId: string, { checkIfc = true } = {}): string | null {
     if (!this.#building) return "This project has no editable IFC scene.";
     try { assertFurnitureRemovable(this.twin, canonicalId); }
     catch (error) { if (error instanceof FurnitureRemovalVetoError) return error.message; throw error; }
-    if (!this.#ifc) return null; // `prepareRemovalCheck` loads the IFC session; `removeFurniture` re-checks authoritatively.
+    if (!checkIfc || !this.#ifc) return null; // Explicit deletion prepares the session and rechecks authoritatively.
     const ref = this.twin.building.refs.find(value => value.id === canonicalId)!;
     const cached = this.#removalChecks.get(canonicalId); // the IFC parse is costly; re-run only when the IFC changed
     if (cached && cached.version === this.#ifcVersion) return cached.reason;

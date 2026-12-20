@@ -1,5 +1,5 @@
 import { resolveSceneSelection } from "./resolve-scene-selection.js";
-import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import type { FurnitureEditSession, FurnitureWorldPose, TwinRenderIdentity, FurnitureMeasuredBounds } from "@teldra/runtime-babylon";
 import type { FurnitureGeometryScale } from "@teldra/application";
 import { ProjectDeviceEditor } from "./ProjectDeviceEditor";
@@ -103,6 +103,8 @@ export function StudioSelectionWorkspace(
   const [transformPreviewError, setTransformPreviewError] = createSignal("");
   const [deleteConfirm, setDeleteConfirm] = createSignal<{ id: string; label: string } | null>(null);
   const [lifecycleBusy, setLifecycleBusy] = createSignal(false);
+  const [checkingDelete, setCheckingDelete] = createSignal(false);
+  let deleteCheckGeneration = 0;
   const [addOpen, setAddOpen] = createSignal(false);
   const [addBlocked, setAddBlocked] = createSignal<string | undefined>();
   let workspaceRoot!: HTMLDivElement;
@@ -134,7 +136,10 @@ export function StudioSelectionWorkspace(
   const selectCanonicalId = (canonicalId: string | null) => {
     // An onPick fired when the held pointer is released must not close its menu.
     if (canonicalId === props.controller.selectedCanonicalId && mobileContextOpen()) return;
-    if (canonicalId !== props.controller.selectedCanonicalId) { stopFurnitureEdit(); setEditRequest(0); }
+    if (canonicalId !== props.controller.selectedCanonicalId) {
+      deleteCheckGeneration++; setCheckingDelete(false); setDeleteConfirm(null);
+      stopFurnitureEdit(); setEditRequest(0);
+    }
     props.controller.selectCanonicalId(canonicalId);
     if (canonicalId !== null) {
       if (window.matchMedia("(max-width: 48rem)").matches) {
@@ -438,18 +443,13 @@ export function StudioSelectionWorkspace(
     const ref = selectedBuildingRef();
     return ref && FURNITURE_KINDS.includes(ref.kind) ? ref : null;
   };
-  // Load the IFC session for the selected furniture so hosted-opening vetoes show before any click.
-  const lifecycleTargetId = createMemo(() => lifecycleTarget()?.id ?? null); // id-keyed: refreshing the selection must not re-trigger
-  createEffect(() => {
-    if (!lifecycleTargetId()) return;
-    void props.controller.prepareRemovalCheck().then(refreshSelection).catch(() => { /* removal itself reports the failure */ });
-  });
   const deleteBlockedReason = () => {
     selectionVersion();
     const ref = lifecycleTarget();
-    return ref ? props.controller.removalBlock(ref.id) ?? undefined : undefined;
+    return ref ? props.controller.removalBlock(ref.id, { checkIfc: false }) ?? undefined : undefined;
   };
   const lifecyclePausedReason = () => editingFurniture() ? "Apply or cancel the active transform before duplicating or deleting."
+    : checkingDelete() ? "Checking whether this object can be deleted…"
     : lifecycleBusy() ? "Working on the IFC change…" : undefined;
   const addBlockedReason = () => props.controller.editableScene ? addBlocked() : "This project is read-only: it has no editable IFC scene.";
   const openAddDialog = () => {
@@ -495,13 +495,28 @@ export function StudioSelectionWorkspace(
     } catch (error) {  setActionError(error instanceof Error ? error.message : String(error)); tactile("error"); }
     finally { setLifecycleBusy(false); }
   };
-  const requestDelete = () => {
+  const requestDelete = async () => {
     const ref = lifecycleTarget();
-    if (!ref || editingFurniture()) return;
+    if (!ref || editingFurniture() || lifecycleBusy() || checkingDelete() || saving()) return;
     setMobileContextOpen(false);
     const blocked = deleteBlockedReason();
     if (blocked) { setTransformMessage(blocked); return; }
-    setDeleteConfirm({ id: ref.id, label: ref.name ?? ref.kind });
+    const generation = ++deleteCheckGeneration;
+    const revision = props.controller.revision;
+    const isCurrent = () => generation === deleteCheckGeneration && workspaceRoot.isConnected &&
+      props.controller.revision === revision && lifecycleTarget()?.id === ref.id && !editingFurniture();
+    setCheckingDelete(true);
+    try {
+      await props.controller.prepareRemovalCheck();
+      if (!isCurrent()) return;
+      const reason = props.controller.removalBlock(ref.id);
+      if (reason) { setTransformMessage(reason); return; }
+      setDeleteConfirm({ id: ref.id, label: ref.name ?? ref.kind });
+    } catch (error) {
+      if (isCurrent()) setTransformMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (generation === deleteCheckGeneration) setCheckingDelete(false);
+    }
   };
   const confirmDelete = async () => {
     const pending = deleteConfirm();
@@ -533,8 +548,8 @@ export function StudioSelectionWorkspace(
       else changeHistory(event.shiftKey ? "redo" : "undo");
       return;
     }
-    if (deleteConfirm() && key === "escape") {
-      event.preventDefault(); event.stopPropagation(); setDeleteConfirm(null); setTransformMessage("Delete cancelled."); return;
+    if ((deleteConfirm() || checkingDelete()) && key === "escape") {
+      event.preventDefault(); event.stopPropagation(); deleteCheckGeneration++; setCheckingDelete(false); setDeleteConfirm(null); setTransformMessage("Delete cancelled."); return;
     }
     if (!editingFurniture() && transformModal() === null && !event.altKey && !event.ctrlKey && !event.metaKey && !event.repeat) {
       const lifecycleKey = key === "d" && event.shiftKey ? "duplicate" : (key === "x" || key === "delete") && !event.shiftKey ? "delete" : null;
@@ -750,6 +765,9 @@ export function StudioSelectionWorkspace(
           <span>3D view out of date: {(sceneStatus() as { message: string }).message} Model revision {props.controller.revision}, shown revision {renderedRevision() ?? "n/a"}.</span>
           <button type="button" onClick={() => void rebuildScene()}>Rebuild 3D view</button>
         </div>
+      </Show>
+      <Show when={checkingDelete()}>
+        <p class="teldra-studio-selection-workspace__transform-hint" role="status" data-testid="delete-preflight-status">Checking whether this object can be deleted…</p>
       </Show>
       <Show when={deleteConfirm()}>{pending =>
         <div class="teldra-studio-selection-workspace__transform-hint" role="alertdialog" aria-label="Confirm delete" aria-describedby="teldra-delete-confirm-text" data-testid="delete-confirmation">
