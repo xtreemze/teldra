@@ -1,0 +1,36 @@
+name: Verified 21D demo LFS checkout
+description: Restore or fetch only the committed 21D demo, never the adjacent source corpus.
+runs:
+  using: composite
+  steps:
+    - name: Resolve committed demo identity
+      id: identity
+      shell: bash
+      run: |
+        key=$(python3 tools/ci/verify_demo_lfs.py key)
+        echo "key=$key" >> "$GITHUB_OUTPUT"
+
+    - name: Restore exact verified-demo cache
+      id: cache
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: examples/21d-sweethome3d/21D-demo.teldra
+        key: ${{ steps.identity.outputs.key }}
+
+    - name: Fetch only the demo on cache miss
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        git lfs install --local
+        git lfs pull --include="examples/21d-sweethome3d/21D-demo.teldra" --exclude=""
+
+    - name: Verify hydrated demo against committed pointer and manifest
+      shell: bash
+      run: python3 tools/ci/verify_demo_lfs.py verify
+
+    - name: Save verified demo
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: examples/21d-sweethome3d/21D-demo.teldra
+        key: ${{ steps.identity.outputs.key }}

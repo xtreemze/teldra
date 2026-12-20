@@ -15,7 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          lfs: true
+          lfs: false
+        env:
+          GIT_LFS_SKIP_SMUDGE: "1"
+
+      - name: Test demo LFS integrity checks (offline)
+        run: python3 -m unittest discover -s tools/ci -p 'test_verify_demo_lfs.py'
+
+      - uses: ./.github/actions/hydrate-demo
 
       - uses: pnpm/action-setup@v6
         with:
@@ -185,7 +192,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          lfs: true
+          lfs: false
+        env:
+          GIT_LFS_SKIP_SMUDGE: "1"
+
+      - uses: ./.github/actions/hydrate-demo
 
       - uses: pnpm/action-setup@v6
         with:

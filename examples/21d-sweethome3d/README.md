@@ -56,7 +56,19 @@ for delivery (68,731,813 bytes). `demo-manifest.json` pins its SHA-256 and sourc
 archive identity. The current complete conversion also places native furniture tessellations in IFC so uniform scaling is canonical. Materials, images and original SH3D remain preserved.
 The Pages build checks this receipt before copying the file to `/studio/21D.teldra`.
 Studio opens it automatically; `?demo=sample` retains the small authored test room.
-Run `git lfs pull` before local development/builds. Source-hidden ceiling geometry
+For local Studio development/builds, only the published demo is required:
+
+```sh
+git lfs pull --include="examples/21d-sweethome3d/21D-demo.teldra" --exclude=""
+```
+
+CI, Pages and release workflows restore this single file using an exact LFS
+SHA-256 cache key. Both restored and downloaded bytes must match the committed
+LFS pointer and demo receipt before any build or certification steps. A cold
+cache fetches only the demo; an unavailable object or corrupt cache fails the
+job, never substitutes a sample. Cache availability depends on GitHub Actions
+ref scope and eviction. Fetch the full corpus only for source conversion or
+source-level research; it is not necessary for the published demo. Source-hidden ceiling geometry
 remains available through the hidden-content and level visibility controls.
 
 The current demo includes 185 represented furniture/light/proxy entities (781,744 native triangles) in canonical IFC. The derived renderer retains 9,512 visual parts and 467 materials, with 18 imported lamp emitters and four named-window daylight emitters. Window illumination is a raster preview approximation. Transform Apply/Undo/Redo/save/reopen now supports upright move/rotate and positive uniform scaling of represented, supported IFC elements.

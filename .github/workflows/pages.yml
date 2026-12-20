@@ -21,7 +21,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          lfs: true
+          lfs: false
+        env:
+          GIT_LFS_SKIP_SMUDGE: "1"
+
+      - uses: ./.github/actions/hydrate-demo
 
       - uses: pnpm/action-setup@v6
         with:
