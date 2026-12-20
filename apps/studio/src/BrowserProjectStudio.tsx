@@ -17,12 +17,13 @@ import type { TwinViewportHandle } from "./TwinViewport";
 import "./BrowserProjectStudio.css";
 
 export interface BrowserProjectStudioProps {
-  readonly autoOpenDemo?: boolean;
+  readonly autoOpenFullDemo?: boolean;
   readonly downloadProgress?: string;
   /** Two-phase picker: resolves once the user has chosen (rejects on cancel); the returned opener loads it. */
   readonly chooseProject?: () => Promise<() => Promise<BrowserStudioProject>>;
   readonly openProject?: () => Promise<BrowserStudioProject>;
-  readonly openDemoProject?: (signal?: AbortSignal) => Promise<BrowserStudioProject>;
+  readonly openDemoProject?: (signal: AbortSignal) => Promise<BrowserStudioProject>;
+  readonly openFullDemoProject?: (signal: AbortSignal) => Promise<BrowserStudioProject>;
   readonly fileAccessSupported?: boolean;
   readonly launchedFile?: FileSystemFileHandle | null;
   readonly onLaunchHandled?: () => void;
@@ -85,7 +86,8 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
   // older one, and an older one that still completes is closed and discarded rather than replacing the user's choice.
   const latestOpen = createLatestOpen<BrowserStudioProject>(stale => stale.close(), setOpening);
 
-  const open = async (demo = false, launchedFile?: FileSystemFileHandle) => {
+  const open = async (kind: "local" | "sample" | "full" = "local", launchedFile?: FileSystemFileHandle) => {
+    const demoOpener = kind === "full" ? props.openFullDemoProject : kind === "sample" ? props.openDemoProject : undefined;
     setError("");
     try {
       const finish = (next: BrowserStudioProject) => {
@@ -93,13 +95,13 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
         return next;
       };
       // Choosing a file (picker) happens outside the gate, so cancelling it never disturbs an in-flight open.
-      const outcome = launchedFile === undefined && !demo && props.chooseProject !== undefined
+      const outcome = launchedFile === undefined && !demoOpener && props.chooseProject !== undefined
         ? await latestOpen.startAfterChoice(props.chooseProject, async opener => finish(await opener()))
         : await latestOpen.start(async signal => finish(
           launchedFile !== undefined
           ? await openLaunchedProject(launchedFile)
-          : demo && props.openDemoProject !== undefined
-          ? await props.openDemoProject(signal)
+          : demoOpener !== undefined
+          ? await demoOpener(signal)
           : props.openProject === undefined
           ? await openBrowserTeldraProjectWithPicker(
               `studio:${crypto.randomUUID()}`,
@@ -146,7 +148,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
     const launchedFile = props.launchedFile;
     if (launchedFile !== undefined && launchedFile !== null) {
       props.onLaunchHandled?.();
-      void open(false, launchedFile);
+      void open("local", launchedFile);
     }
   });
 
@@ -158,7 +160,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
   };
   onMount(() => {
     window.addEventListener("beforeunload", protectUnsavedChanges);
-    if (props.autoOpenDemo && props.openDemoProject && !props.launchedFile) void open(true);
+    if (props.autoOpenFullDemo && props.openFullDemoProject && !props.launchedFile) void open("full");
   });
   onCleanup(() => {
     window.removeEventListener("beforeunload", protectUnsavedChanges);
@@ -207,7 +209,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
 
       <Show when={opening()}><div class="teldra-browser-studio__loading" role="status" aria-live="polite"><strong>Opening 3D workspace</strong><span>{props.downloadProgress || "Verifying project and preparing scene..."}</span></div></Show>
       <Show
-        when={supported() || props.openDemoProject !== undefined || project() !== null}
+        when={supported() || props.openDemoProject !== undefined || props.openFullDemoProject !== undefined || project() !== null}
         fallback={
           <section class="teldra-browser-studio__notice" role="status">
             <h2>Direct local editing unavailable</h2>
@@ -229,7 +231,13 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
               <h2>Open a project</h2>
               <p>Choose a local <code>.teldra</code> file to explore its 3D scene and edit devices. Changes are saved back to your project.</p>
               <Show when={props.openDemoProject}>
-                <button type="button" class="teldra-browser-studio__secondary" onClick={() => void open(true)} disabled={opening()}>Try demo</button>
+                <button type="button" class="teldra-browser-studio__secondary" onClick={() => void open("sample")} disabled={opening()}>Try demo</button>
+              </Show>
+              <Show when={props.openFullDemoProject}>
+                <button type="button" class="teldra-browser-studio__secondary" onClick={() => void open("full")} disabled={opening()}>Open full 21D demo</button>
+              </Show>
+              <Show when={props.openFullDemoProject}>
+                <p class="teldra-browser-studio__hint">Try the small sample first for a quick look. The full demo includes the entire apartment and its materials.</p>
               </Show>
               <Show when={!supported()}><p class="teldra-browser-studio__hint">Opening local files is unavailable in this browser.</p></Show>
               <p class="teldra-browser-studio__hint">Once open, drag to orbit, scroll to zoom, and select a device to inspect it.</p>

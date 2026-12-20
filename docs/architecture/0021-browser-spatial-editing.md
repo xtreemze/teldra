@@ -254,7 +254,7 @@ same canonical transform, including merged parts. Renderer library batching rema
 opt-in; Studio enables the tested conservative path.
 
 Pages publishes one combined tree: existing project site/onboarding plus `/studio/`.
-The public default demo is the owner-authorized complete 21D home (53.4 MiB), prepared from a hash-verified LFS archive. The 31 KB synthetic room remains at `?demo=sample` for focused editing tests. The original SH3D is embedded byte-identically; all conversion assets are retained. The real demo is added
+Studio starts at the project picker without a model download. The owner-authorized complete 21D home is available explicitly in Studio and via `?demo=21d`, prepared from a hash-verified LFS archive. The 31 KB synthetic room remains available via the sample button, including at the existing `?demo=sample` link for focused editing tests. The original SH3D is embedded byte-identically; all conversion assets are retained. The real demo is added
 to the Pages artifact. Local files use direct browser handles when available, or
 upload-to-memory and explicit download copies elsewhere. Browser recovery is local.
 `pnpm pages:build` validates routes/assets and initial Brotli shell/CSS budgets.
