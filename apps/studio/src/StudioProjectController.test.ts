@@ -217,6 +217,48 @@ describe("StudioProjectController", () => {
     expect(controller.dirty).toBe(true);
   });
 
+  it("reads a moved furniture pose and scale in one current-revision scope", async () => {
+    const twin = structuredClone(fixture);
+    const guid = "16W6mYG0DO8hR8U$bz6FSv";
+    twin.building.refs.push({ id: "chair", ifcGlobalId: guid, kind: "furniture" });
+    const initial = { position: [1, -1, 0] as const, yawRadians: 0 };
+    const decoder = new TextDecoder(), codec = new TextEncoder();
+    const bytes = codec.encode(JSON.stringify(initial));
+    const storage = new MemoryStorage({ revision: 0, fingerprint: canonicalTwinFingerprint(twin), canonical: twin });
+    const opened = await openProjectPersistence(storage, assertTwinIntegrity, "scoped", "test:scoped");
+    let active: Uint8Array | undefined;
+    const openedForReads: Uint8Array[] = [];
+    function record(revision: Uint8Array) {
+      if (active) expect(revision).toBe(active);
+      else openedForReads.push(revision);
+    }
+    const controller = new StudioProjectController(twin, opened.session, {
+      bytes, sourceBytes: bytes.slice(), placements: [],
+      scene: { source: { buildingPath: "building.ifc", buildingSha256: "a".repeat(64) }, scene: { assetPath: "scene.glb", assetSha256: "b".repeat(64) }, nodes: [{ canonicalId: "chair", ifcGlobalId: guid }] },
+      createAdapter: async () => ({
+        read(revision) { record(revision); return JSON.parse(decoder.decode(revision)); },
+        readScale(revision) { record(revision); return [1, 1, 1]; },
+        write: (_revision, _id, pose) => codec.encode(JSON.stringify(pose)),
+        withReadScope<T>(revision: Uint8Array, read: () => T): T {
+          expect(active).toBeUndefined();
+          openedForReads.push(revision);
+          active = revision;
+          try { return read(); } finally { active = undefined; }
+        },
+      }),
+    });
+    await controller.prepareFurnitureEditing("chair");
+    controller.placeFurniture("chair", { position: [2, -1, 0], yawRadians: 0 });
+    openedForReads.length = 0;
+    expect(controller.liveSceneOverrides[0]?.matrix[12]).toBe(1);
+    expect(openedForReads).toHaveLength(1);
+    expect(controller.placementOverrides[0]?.matrix[12]).toBe(1);
+    expect(openedForReads).toHaveLength(1);
+    expect(controller.undo()).toBe(true);
+    expect(controller.liveSceneOverrides[0]?.matrix[12]).toBe(0);
+    expect(openedForReads).toHaveLength(2);
+  });
+
   it("orders IFC and twin edits in one history and saves both", async () => {
     const twin = structuredClone(fixture);
     const guid = "16W6mYG0DO8hR8U$bz6FSv";

@@ -34,6 +34,7 @@ export interface StudioBuildingContext extends StudioBuildingData {
 }
 /** What the controller needs from a loaded 3D viewport: the mesh sink plus the manifest the scene was built from. */
 export interface SceneRenderer { readonly sink: SceneMeshSink; readonly manifest: TeldraSceneManifest }
+type RevisionReader = Pick<IfcFurnitureEditor, "read" | "readScale">;
 const FURNITURE_KINDS = ["furniture", "fixture", "other", "distribution-element"];
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((value, index) => value === b[index]);
 
@@ -606,21 +607,27 @@ export class StudioProjectController {
   #placementCache: { version: number; value: readonly ScenePlacementOverride[] } | undefined;
   #liveCache: { ifc: number; scene: number; value: readonly ScenePlacementOverride[] } | undefined;
   get placementOverrides(): readonly ScenePlacementOverride[] {
+    return this.#placementOverridesFor();
+  }
+  #placementOverridesFor(reader?: RevisionReader): readonly ScenePlacementOverride[] {
     if (this.#placementCache?.version === this.#ifcVersion) return this.#placementCache.value;
-    const value = this.#computePlacementOverrides();
+    const value = reader ? this.#computePlacementOverrides(reader)
+      : this.#ifc && this.#sourcePoses.size
+        ? this.#ifc.withRevisionReader(current => this.#computePlacementOverrides(current))
+        : this.#computePlacementOverrides();
     this.#placementCache = { version: this.#ifcVersion, value };
     return value;
   }
-  #computePlacementOverrides(): readonly ScenePlacementOverride[] {
+  #computePlacementOverrides(reader?: RevisionReader): readonly ScenePlacementOverride[] {
     const context = this.#building;
     if (!context) return [];
     const live = new Set(this.twin.building.refs.map(ref => ref.id));
     const result = new Map(context.placements.filter(entry => live.has(entry.canonicalId)).map((entry) => [entry.canonicalId, entry]));
-    if (this.#ifc) for (const [id, source] of this.#sourcePoses) {
+    if (reader) for (const [id, source] of this.#sourcePoses) {
       if (!this.twin.building.refs.some(value => value.id === id) || !this.#inGlb(id)) continue;
-      const ref = this.#furnitureRef(id); const current = this.#ifc.read(ref.ifcGlobalId);
+      const ref = this.#furnitureRef(id); const current = reader.read(ref.ifcGlobalId);
       const originalScale = this.#sourceScales.get(id);
-      const currentScale = originalScale && this.#ifc.readScale(ref.ifcGlobalId);
+      const currentScale = originalScale && reader.readScale(ref.ifcGlobalId);
       const ratio = originalScale && currentScale && currentScale.map((value, i) => value / originalScale[i]!) as [number, number, number];
       const alteredScale = ratio && ratio.some(value => Math.abs(value - 1) > 1e-8);
       result.set(id, {
@@ -638,23 +645,24 @@ export class StudioProjectController {
    */
   get liveSceneOverrides(): readonly ScenePlacementOverride[] {
     if (this.#liveCache && this.#liveCache.ifc === this.#ifcVersion && this.#liveCache.scene === this.#sceneVersion) return this.#liveCache.value;
-    const value = this.#computeLiveOverrides();
+    const value = this.#renderBaseline.size && this.#ifc
+      ? this.#ifc.withRevisionReader(current => this.#computeLiveOverrides(current))
+      : this.placementOverrides;
     this.#liveCache = { ifc: this.#ifcVersion, scene: this.#sceneVersion, value };
     return value;
   }
-  #computeLiveOverrides(): readonly ScenePlacementOverride[] {
-    const persisted = this.placementOverrides;
-    if (!this.#renderBaseline.size || !this.#ifc) return persisted;
+  #computeLiveOverrides(reader: RevisionReader): readonly ScenePlacementOverride[] {
+    const persisted = this.#placementOverridesFor(reader);
     const live = new Map(persisted.map(entry => [entry.canonicalId, entry]));
     for (const [id, baseline] of this.#renderBaseline) {
       live.delete(id);
       const ref = this.twin.building.refs.find(value => value.id === id);
       if (!baseline.pose || !ref || !this.#sync?.renders(id, ref.ifcGlobalId)) continue; // pending: mesh already equals IFC
-      const current = this.#ifc.read(ref.ifcGlobalId);
+      const current = reader.read(ref.ifcGlobalId);
       let ratio: [number, number, number] | undefined;
       if (baseline.scale) {
         try {
-          const now = this.#ifc.readScale(ref.ifcGlobalId);
+          const now = reader.readScale(ref.ifcGlobalId);
           const next = now.map((value, i) => value / baseline.scale![i]!) as [number, number, number];
           if (next.some(value => Math.abs(value - 1) > 1e-8)) ratio = next;
         } catch { ratio = undefined; }
@@ -759,9 +767,7 @@ function poseDelta(source: FurnitureWorldPose, current: FurnitureWorldPose, scal
     current.position[2]-sz*source.position[2],1];
 }
 /** Optional adapter scope for batched reads of a single immutable IFC revision. */
-export type IfcScenePlacementReader = Pick<IfcFurnitureAdapter, "read" | "readScale"> & {
-  withReadScope?<T>(bytes: Uint8Array, read: () => T): T;
-};
+export type IfcScenePlacementReader = Pick<IfcFurnitureAdapter, "read" | "readScale" | "withReadScope">;
 
 /** Check persisted presentation deltas against both authoritative IFC placements. */
 export function validateIfcScenePlacements(
