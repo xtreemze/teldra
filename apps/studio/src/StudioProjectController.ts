@@ -758,19 +758,43 @@ function poseDelta(source: FurnitureWorldPose, current: FurnitureWorldPose, scal
     current.position[1]-a10*source.position[0]-a11*source.position[1],
     current.position[2]-sz*source.position[2],1];
 }
+/** Optional adapter scope for batched reads of a single immutable IFC revision. */
+export type IfcScenePlacementReader = Pick<IfcFurnitureAdapter, "read" | "readScale"> & {
+  withReadScope?<T>(bytes: Uint8Array, read: () => T): T;
+};
+
 /** Check persisted presentation deltas against both authoritative IFC placements. */
-export function validateIfcScenePlacements(adapter: IfcFurnitureAdapter, sourceBytes: Uint8Array, currentBytes: Uint8Array, placements: readonly ScenePlacementOverride[]): void {
-  for (const placement of placements) {
-    const source = adapter.read(sourceBytes, placement.ifcGlobalId);
-    const current = adapter.read(currentBytes, placement.ifcGlobalId);
-    const oldScale = adapter.readScale ? (() => { try { return adapter.readScale!(sourceBytes, placement.ifcGlobalId); } catch { return null; } })() : null;
-    const newScale = oldScale && adapter.readScale!(currentBytes, placement.ifcGlobalId);
-    const ratio = oldScale && newScale && newScale.map((value, i) => value / oldScale[i]!) as [number, number, number];
-    const scaled = !!ratio && ratio.some(value => Math.abs(value - 1) > 1e-8);
-    if (scaled !== (placement.scale !== undefined) ||
-        (scaled && (placement.scale?.some((v, i) => Math.abs(v-ratio![i]!) > 1e-6) ?? true)))
-      throw new Error("Scene geometry scale does not match authoritative IFC geometry.");
-    const expected = poseDelta(source, current, ratio || undefined);
-    if (placement.matrix.length !== expected.length || expected.some((value, i) => Math.abs(value - placement.matrix[i]!) > 1e-6)) throw new Error(`Scene placement for "${placement.canonicalId}" does not match its IFC placements.`);
-  }
+export function validateIfcScenePlacements(
+  adapter: IfcScenePlacementReader,
+  sourceBytes: Uint8Array,
+  currentBytes: Uint8Array,
+  placements: readonly ScenePlacementOverride[],
+): void {
+  if (placements.length === 0) return;
+  const inRevision = <T>(bytes: Uint8Array, read: () => T): T =>
+    adapter.withReadScope ? adapter.withReadScope(bytes, read) : read();
+
+  // Read each revision as a unit so the native parser opens at most one model at a time.
+  const sourceStates = inRevision(sourceBytes, () => placements.map(({ ifcGlobalId }) => {
+    const pose = adapter.read(sourceBytes, ifcGlobalId);
+    let scale: FurnitureGeometryScale | undefined;
+    try { scale = adapter.readScale?.(sourceBytes, ifcGlobalId); }
+    catch { /* Older/source geometry may not have an editable scale. */ }
+    return { pose, scale };
+  }));
+
+  inRevision(currentBytes, () => {
+    for (const [index, placement] of placements.entries()) {
+      const { pose: source, scale: oldScale } = sourceStates[index]!;
+      const current = adapter.read(currentBytes, placement.ifcGlobalId);
+      const newScale = oldScale && adapter.readScale?.(currentBytes, placement.ifcGlobalId);
+      const ratio = oldScale && newScale && newScale.map((value, i) => value / oldScale[i]!) as [number, number, number];
+      const scaled = !!ratio && ratio.some(value => Math.abs(value - 1) > 1e-8);
+      if (scaled !== (placement.scale !== undefined) ||
+          (scaled && (placement.scale?.some((v, i) => Math.abs(v-ratio![i]!) > 1e-6) ?? true)))
+        throw new Error("Scene geometry scale does not match authoritative IFC geometry.");
+      const expected = poseDelta(source, current, ratio);
+      if (placement.matrix.length !== expected.length || expected.some((value, i) => Math.abs(value - placement.matrix[i]!) > 1e-6)) throw new Error(`Scene placement for "${placement.canonicalId}" does not match its IFC placements.`);
+    }
+  });
 }

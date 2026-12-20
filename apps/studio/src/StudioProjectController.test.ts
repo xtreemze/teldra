@@ -259,6 +259,39 @@ it("rejects a rendered placement that contradicts authoritative IFC poses", () =
 });
 
 
+it("validates saved scene placements in two sequential IFC revision scopes", () => {
+  const source = new Uint8Array([0]);
+  const current = new Uint8Array([2]);
+  const placements = ["first", "second"].map((id) => ({
+    canonicalId: id, ifcGlobalId: id,
+    matrix: [1,0,0,0,0,1,0,0,0,0,1,0,2,0,0,1],
+  }));
+  let active: Uint8Array | undefined;
+  const scopes: Uint8Array[] = [];
+  const adapter = {
+    read: (bytes: Uint8Array) => {
+      expect(bytes).toBe(active);
+      return { position: [bytes[0]!, 0, 0] as const, yawRadians: 0 };
+    },
+    readScale: (bytes: Uint8Array) => {
+      expect(bytes).toBe(active);
+      return [1, 1, 1] as const;
+    },
+    withReadScope<T>(bytes: Uint8Array, read: () => T): T {
+      expect(active).toBeUndefined();
+      scopes.push(bytes);
+      active = bytes;
+      try { return read(); } finally { active = undefined; }
+    },
+  };
+  validateIfcScenePlacements(adapter, source, current, placements);
+  expect(scopes).toEqual([source, current]);
+  expect(active).toBeUndefined();
+  placements[1]!.matrix[12] = 3;
+  expect(() => validateIfcScenePlacements(adapter, source, current, placements)).toThrow(/does not match/);
+  expect(active).toBeUndefined();
+});
+
 it("commits geometry scale with pose as one IFC undo step and validates source-bound scene reconciliation", async () => {
   const twin = structuredClone(fixture);
   const guid = "16W6mYG0DO8hR8U$bz6FSv";

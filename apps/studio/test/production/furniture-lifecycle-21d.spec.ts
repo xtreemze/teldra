@@ -78,6 +78,20 @@ test("21D: duplicate, move, delete, undo/redo, save and reopen real furniture wi
   await page.getByRole("button",{name:"Undo",exact:true}).click();
   await settled();
  });
+ // Move a baked original too, so reopening must validate a saved scene
+ // placement against the separate source and current IFC revisions.
+ let originalStartX=0;
+ await phase("move-baked-original",async()=>{
+  await target.click();
+  await tools.getByRole("button",{name:"Move",exact:true}).click();
+  await expect(x).toBeVisible();
+  originalStartX=Number(await x.inputValue());
+  expect(Number.isFinite(originalStartX)).toBe(true);
+  await x.fill(String(originalStartX+0.25));
+  await page.getByRole("button",{name:"Apply placement",exact:true}).click();
+  const savedDeltas=await page.evaluate(()=>(window as any).__teldraE2E.controller.placementOverrides.length);
+  expect(savedDeltas).toBeGreaterThan(0);
+ });
  const path=testInfo.outputPath("21d-lifecycle.teldra");
  await phase("save-download",async()=>{
   const pending=page.waitForEvent("download");
@@ -105,6 +119,10 @@ test("21D: duplicate, move, delete, undo/redo, save and reopen real furniture wi
  await copy.click();
  await tools.getByRole("button",{name:"Move",exact:true}).click();
  expect(Number(await page.getByLabel("Position X (m)",{exact:true}).inputValue())).toBeCloseTo(startX+1,3);
+ await page.keyboard.press("Escape");
+ await target.click();
+ await tools.getByRole("button",{name:"Move",exact:true}).click();
+ expect(Number(await x.inputValue())).toBeCloseTo(originalStartX+0.25,3);
  await page.keyboard.press("Escape");
  expect(errors).toEqual([]);
 });

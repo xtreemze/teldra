@@ -21,7 +21,7 @@ import {
   parseSceneManifest,
   type TeldraSceneManifest,
 } from "@teldra/scene-manifest";
-import { StudioProjectController, validateIfcScenePlacements, type StudioBuildingData } from "./StudioProjectController";
+import { StudioProjectController, validateIfcScenePlacements, type IfcScenePlacementReader, type StudioBuildingData } from "./StudioProjectController";
 
 export interface BrowserWritableFile {
   write(data: Uint8Array): Promise<void>;
@@ -601,7 +601,7 @@ export async function openBrowserTeldraProject(
     if (sceneResource) storage.configureScene(sceneResource.scene.manifest);
     const buildingEntry = storage.archive.entries.find((entry) => entry.path === storage.archive.manifest.building.path);
     const sourceEntry = storage.archive.entries.find((entry) => entry.path === SCENE_SOURCE_IFC_PATH) ?? buildingEntry;
-    type RebakeIfcAdapter = import("@teldra/application").IfcFurnitureAdapter & {
+    type RebakeIfcAdapter = import("@teldra/application").IfcFurnitureAdapter & IfcScenePlacementReader & {
       readTessellationSignature(bytes: Uint8Array, guid: string): string;
     };
     let adapterPromise: Promise<RebakeIfcAdapter> | undefined;
@@ -614,8 +614,12 @@ export async function openBrowserTeldraProject(
     })();
     const createModelCache = async () => { const { api, edit } = await loadRuntime(); return new edit.IfcModelCache(api); };
     const createAdapter = () => adapterPromise ??= (async () => {
-      const { api, edit: { readFurniturePose, writeFurniturePose, readFurnitureGeometryScale, writeFurnitureGeometryScale, readFurnitureSourceDimensions, readFurnitureTessellationSignature, duplicateFurniture, removeFurniture, furnitureRemovalBlock, insertFurniture, readPlanSource } } = await loadRuntime();
+      const { api, edit: { readFurniturePose, writeFurniturePose, readFurnitureGeometryScale, writeFurnitureGeometryScale, readFurnitureSourceDimensions, readFurnitureTessellationSignature, duplicateFurniture, removeFurniture, furnitureRemovalBlock, insertFurniture, readPlanSource, openEditSession } } = await loadRuntime();
       return {
+        withReadScope<T>(bytes: Uint8Array, read: () => T): T {
+          const session = openEditSession(api, bytes);
+          try { return session.run(read); } finally { session.close(); }
+        },
         read: (bytes: Uint8Array, id: string) => readFurniturePose(api, bytes, id),
         write: (bytes: Uint8Array, id: string, pose: import("@teldra/application").FurnitureWorldPose) => writeFurniturePose(api, bytes, id, pose),
         readScale: (bytes: Uint8Array, id: string) => readFurnitureGeometryScale(api, bytes, id),
