@@ -122,3 +122,29 @@ test("switching modes during a pinch restores the previous mapped geometry scale
   await expect(page.getByTestId("mobile-transform-pose")).toHaveText('{"position":[1,2,3],"yawRadians":0}');
   await expect(page.locator(".teldra-mobile-transform-pad__announcement")).toContainText("Previous draft restored");
 });
+
+test.describe("one-handed modeling", () => {
+  test.use({hasTouch: true});
+  for (const viewport of [{width: 320, height: 568}, {width: 844, height: 390}]) {
+    test("steps a draft and cancels at width " + viewport.width, async ({page}) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/iframe.html?id=studio-mobiletransformpad--collapsed&viewMode=story");
+      const button = (name: string) => page.getByRole("button", {name, exact: true});
+      const pose = page.getByTestId("mobile-transform-pose");
+      await expect(button("Apply")).toBeInViewport({ratio: 1});
+      await expect(button("Cancel")).toBeInViewport({ratio: 1});
+      await button("Y").tap();
+      await button("Increase preview").tap();
+      expect(JSON.parse((await pose.textContent())!).position[1]).toBeCloseTo(2.05);
+      await button("Rotate").tap();
+      await button("Decrease preview").tap();
+      expect(JSON.parse((await pose.textContent())!).yawRadians).toBeCloseTo(-Math.PI / 12);
+      await button("Scale").tap();
+      await button("Increase preview").tap();
+      await expect(page.getByTestId("mobile-transform-scale")).toHaveText("[1.05,1.05,1.05]");
+      await button("Cancel").tap();
+      await expect(pose).toContainText("[1,2,3]");
+      await expect(page.getByTestId("mobile-transform-scale")).toHaveText("[1,1,1]");
+    });
+  }
+});

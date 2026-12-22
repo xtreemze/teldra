@@ -58,20 +58,20 @@
 .teldra-studio-selection-workspace__project-actions { position: absolute; z-index: 15; top: .55rem; right: .75rem; width: auto; max-width: calc(100% - 24rem); padding: .25rem; background: #15232deb; border: 1px solid #546d7d; box-shadow: 0 4px 16px #0003; }
 .teldra-studio-selection-workspace__project-actions button { min-height: 2rem; padding: .3rem .55rem; font-size: .75rem; }
 .teldra-studio-selection-workspace__inspector { display: block; position: absolute; inset: 0; pointer-events: none; max-height: none; overflow: visible; padding: 0; }
-.teldra-studio-selection-workspace__scene-panel { position: absolute; z-index: 9; top: 8rem; left: .85rem; width: 16rem; max-height: calc(100% - 13rem); overflow: auto; pointer-events: auto; background: #17212df2 !important; box-shadow: 0 6px 24px #0004; backdrop-filter: blur(12px); }
-.teldra-studio-selection-workspace__properties { position: absolute; z-index: 9; top: 8rem; right: .85rem; width: 18rem; max-height: calc(100% - 13rem); overflow: auto; pointer-events: auto; display: grid; gap: .6rem; padding: 0; border-radius: .65rem; background: #17212dee; box-shadow: 0 6px 24px #0004; backdrop-filter: blur(12px); }
-.teldra-studio-selection-workspace__properties > section { padding: .85rem; border: 1px solid #425868; border-radius: .65rem; }
+.teldra-studio-selection-workspace__scene-panel { position: absolute; z-index: 9; top: 8rem; right: .85rem; width: 18rem; max-height: calc(100% - 13rem); overflow: auto; pointer-events: auto; background: #17212df2 !important; border-radius: .4rem; }
+.teldra-studio-selection-workspace__properties { position: absolute; z-index: 9; top: 8rem; right: .85rem; width: 18rem; max-height: calc(100% - 13rem); overflow: auto; pointer-events: auto; display: grid; gap: .6rem; padding: 0; background: #17212df5; border-radius: .4rem; }
+.teldra-studio-selection-workspace__properties > section { padding: .65rem; border: 1px solid #425868; border-radius: .4rem; }
 .teldra-studio-selection-workspace__properties h2 { font-size: .9rem; }
 .teldra-studio-selection-workspace__properties[hidden], .teldra-studio-selection-workspace__scene-panel[hidden] { display: none; }
 .teldra-studio-selection-workspace__selection > p:has([data-testid="workspace-selected-canonical-id"]) { display: none; }
 .teldra-studio-selection-workspace__device-list { max-height: 25vh; }
-@media(max-width: 48rem) {
+@media(max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
  .teldra-studio-selection-workspace__project-actions { top: 3rem; left: .5rem; right: .5rem; max-width: none; width: auto; flex-wrap: wrap; }
  .teldra-studio-selection-workspace__scene-panel { top: 10.5rem; left: .5rem; width: min(16rem,calc(100% - 1rem)); max-height: 42vh; }
  .teldra-studio-selection-workspace__properties { top: 10.5rem; right: .5rem; width: min(18rem,calc(100% - 1rem)); max-height: 42vh; z-index: 10; }
 }
 .teldra-studio-selection-workspace__scene-panel, .teldra-studio-selection-workspace__properties { top: 9.5rem; max-height: calc(100% - 15rem); }
-@media(max-width:48rem) {
+@media(max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
  .teldra-studio-selection-workspace__project-actions { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; height: 2.8rem; }
  .teldra-studio-selection-workspace__project-actions > * { flex-shrink: 0; white-space: nowrap; }
  .teldra-studio-selection-workspace__project-actions output { display: none; }
@@ -100,7 +100,7 @@
   font-size: .78rem;
   pointer-events: none;
 }
-@media (max-width: 48rem) {
+@media (max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
   .teldra-studio-selection-workspace__transform-hint {
     bottom: 7.5rem;
     font-size: .72rem;
@@ -117,7 +117,7 @@
 .teldra-ifc-scale-fields legend { padding: 0 .3rem; color: #c8ddd8; font-size: .78rem; }
 .teldra-studio-selection-workspace__inspector section[aria-label="Furniture placement"] .teldra-ifc-nominal-dimensions { grid-template-columns: minmax(0,1fr); }
 .teldra-ifc-nominal-dimensions > p { grid-column: 1 / -1; margin: 0; }
-@media(max-width:48rem) {
+@media(max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
   .teldra-studio-selection-workspace__inspector section[aria-label="Furniture placement"] .teldra-ifc-scale-fields {
     grid-template-columns: 1fr;
   }
@@ -129,7 +129,7 @@
 .teldra-studio-selection-workspace__mobile-selection,
 .teldra-studio-selection-workspace__mobile-context { display: none; }
 
-@media (max-width: 48rem) {
+@media (max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
   .teldra-studio-selection-workspace { isolation: isolate; }
   .teldra-studio-selection-workspace__project-actions { display: none; }
 
@@ -224,41 +224,60 @@
   .teldra-studio-selection-workspace__properties[hidden] { display: none; }
   .teldra-studio-selection-workspace__device-list { max-height: none; overflow: visible; }
 
+  .teldra-studio-selection-workspace .teldra-mobile-transform-pad button { min-height: 44px; }
   .teldra-studio-selection-workspace__mobile-selection {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .4rem;
     position: absolute;
     z-index: 26;
-    bottom: calc(.65rem + env(safe-area-inset-bottom, 0px));
-    inset-inline: .6rem;
-    padding: .7rem;
-    border: 1px solid #546c7a;
+    bottom: max(.5rem, env(safe-area-inset-bottom));
+    inset-inline: max(.375rem, env(safe-area-inset-left)) max(.375rem, env(safe-area-inset-right));
+    max-width: 29rem;
+    margin-inline: auto;
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    padding: .25rem;
+    border: 1px solid #536a79;
     border-radius: .9rem;
-    background: #17212df2;
-    box-shadow: 0 .6rem 2rem #0008;
-    backdrop-filter: blur(16px);
+    background: #14222df7;
+    box-shadow: 0 .45rem 1.5rem #0006;
+    color: #e7edf4;
   }
   .teldra-studio-selection-workspace__mobile-selection-label {
-    display: grid;
     flex: 1 1 100%;
-    min-width: 0;
-    gap: .15rem;
-  }
-  .teldra-studio-selection-workspace__mobile-selection-label strong {
+    padding: .15rem .4rem .3rem;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: .9rem;
+    font-size: .78rem;
+    text-align: center;
+    color: #c3d6df;
+    border-bottom: 1px solid #354956;
   }
-  .teldra-studio-selection-workspace__mobile-selection-label small { color: #a8b5c4; }
-  .teldra-studio-selection-workspace__mobile-selection > button { flex: 1 1 auto; }
+  .teldra-studio-selection-workspace__mobile-selection > button {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    flex: 1 1 0;
+    min-height: 52px;
+    padding: .2rem 0;
+    gap: .25rem;
+    border: none;
+    background: transparent;
+    font-size: .72rem;
+    font-weight: 600;
+  }
+  .teldra-studio-selection-workspace__mobile-selection > button > svg.teldra-studio-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+    color: #8ce2d2;
+  }
+  .teldra-studio-selection-workspace__mobile-selection > button:active { background: #25504e; }
 
   .teldra-studio-selection-workspace__mobile-context {
     position: absolute;
     z-index: 29;
-    bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
+    bottom: max(.5rem, env(safe-area-inset-bottom));
     left: .6rem;
     right: .6rem;
     max-height: 48dvh;
@@ -277,14 +296,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .teldra-studio-selection-workspace__mobile-scale-unavailable {
-    margin: 0;
-    padding: .15rem .3rem;
-    color: #bdcbd7;
-    font-size: .8rem;
-    line-height: 1.45;
-  }
-
   .teldra-studio-selection-workspace__transform-hint {
     z-index: 23;
     bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
@@ -296,7 +307,7 @@
 /* The handle is an explicit keyboard/pointer affordance, never a scrolling hitbox. */
 .teldra-mobile-sheet-handle { display: none; }
 
-@media (max-width: 48rem) {
+@media (max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
   .teldra-studio-selection-workspace__scene-panel[data-mobile-detent="half"],
   .teldra-studio-selection-workspace__properties[data-mobile-detent="half"] {
     max-height: min(50dvh, 30rem);
@@ -348,7 +359,7 @@
 
 
 /* The canvas has one light, floating mobile command row; no full-width overlay. */
-@media (max-width: 48rem) {
+@media (max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
   .teldra-studio-selection-workspace__mobile-header {
     top: .55rem;
     inset-inline: .55rem;
@@ -463,7 +474,7 @@
   border: 1px solid #516779;
   border-radius: .45rem;
 }
-@media (max-width: 48rem) {
+@media (max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
   .teldra-studio-selection-workspace__scene-panel--drafting {
     width: calc(100% - 1rem);
   }
@@ -502,39 +513,10 @@
 
 /* The delete confirmation is interactive, unlike the passive keyboard hint. */
 .teldra-studio-selection-workspace__transform-hint[role="alertdialog"] { pointer-events: auto; z-index: 24; }
-.teldra-studio-selection-workspace__transform-hint[role="alertdialog"] button { min-height: 2rem; padding: .25rem .6rem; font-size: .75rem; }
+.teldra-studio-selection-workspace__transform-hint[role="alertdialog"] button { min-height: 44px; padding: .25rem .6rem; font-size: .75rem; }
 
 .teldra-studio-selection-workspace__categories { display: grid; gap: .3rem; margin: .4rem 0; font-size: .78rem; color: #c3cfdb; }
 .teldra-studio-selection-workspace__categories p { margin: 0; }
 .teldra-studio-selection-workspace__categories strong { color: #e7edf4; }
 .teldra-studio-selection-workspace__readonly { margin: .4rem 0; padding: .4rem .55rem; border: 1px solid #8a5a4f; border-radius: .4rem; color: #ffd2c9; font-size: .78rem; }
 .teldra-studio-selection-workspace__mobile-reason { flex-basis: 100%; margin: .2rem 0 0; font-size: .75rem; color: #ffd2c9; }
-
-/* Viewport-first desktop chrome: both trays share the same dock. */
-@media (min-width: 48.01rem) {
-  .teldra-studio-selection-workspace__scene-panel {
-    left: auto;
-    right: .75rem;
-    width: min(18rem, calc(100% - 1.5rem));
-  }
-  .teldra-studio-selection-workspace__scene-panel--drafting {
-    width: min(33rem, calc(100% - 1.5rem));
-  }
-  .teldra-studio-selection-workspace__properties {
-    right: .75rem;
-  }
-  .teldra-studio-selection-workspace__scene-panel,
-  .teldra-studio-selection-workspace__properties {
-    border-radius: .35rem;
-    box-shadow: none;
-    backdrop-filter: none;
-  }
-  .teldra-studio-selection-workspace__properties > section {
-    border-radius: .35rem;
-    padding: .65rem;
-  }
-  .teldra-studio-selection-workspace__project-actions {
-    box-shadow: none;
-    border-radius: .35rem;
-  }
-}

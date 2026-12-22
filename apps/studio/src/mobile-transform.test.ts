@@ -57,3 +57,28 @@ describe("pinch-to-scale IFC geometry previews", () => {
     expect(touchScalePreview([1, 1, 1], [start[0], start[0]], start, "x")).toBeNull();
   });
 });
+
+import {stepPose, scaleByRatio} from "./mobile-transform";
+
+describe("single tap modeling", () => {
+  it("moves only the chosen world axis to the next grid line in either direction", () => {
+    const pose = {...origin, position: [1, 2.03, 3] as const};
+    expect(stepPose(pose, "translate", "y", 1, 0.1)?.position).toEqual([1, 2.1, 3]);
+    expect(stepPose(pose, "translate", "y", -1, 0.1)?.position).toEqual([1, 2, 3]);
+    expect(pose.position[1]).toBe(2.03);
+  });
+
+  it("steps through negative yaw without repeating a grid line", () => {
+    const angle = Math.PI / 12;
+    const pose = {...origin, yawRadians: -3 * angle};
+    expect(stepPose(pose, "rotate", "z", -1, angle)?.yawRadians).toBeCloseTo(-4 * angle);
+    expect(stepPose(origin, "rotate", "z", 1, NaN)).toBeNull();
+  });
+
+  it("preserves proportions or isolates a local axis and rejects unsafe scale", () => {
+    expect(scaleByRatio([2, 1, 3], 1.5, "all")).toEqual([3, 1.5, 4.5]);
+    expect(scaleByRatio([2, 1, 3], 1.5, "z")).toEqual([2, 1, 4.5]);
+    expect(scaleByRatio([999, 1, 3], 1.5, "all")).toBeNull();
+    expect(scaleByRatio([2, 1, 3], 0, "x")).toBeNull();
+  });
+});

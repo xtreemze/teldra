@@ -1,16 +1,20 @@
 .teldra-mobile-transform-pad { display: none; }
 
 /* Reserved, explicit touch area; it never competes with Babylon camera/gizmo events. */
-@media (max-width: 48rem) {
+@media (max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
   .teldra-mobile-transform-pad {
     display: grid;
     position: absolute;
     z-index: 18;
     right: max(.5rem, env(safe-area-inset-right));
-    bottom: max(1.75rem, env(safe-area-inset-bottom));
+    bottom: max(.5rem, env(safe-area-inset-bottom));
+    box-sizing: border-box;
+    max-height: calc(100% - 4.25rem - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
     width: min(20rem, calc(100% - 1rem));
-    gap: .4rem;
-    padding: .6rem;
+    gap: .25rem;
+    padding: .4rem;
     border: 1px solid #547080;
     border-radius: .8rem;
     background: #14222def;
@@ -61,7 +65,7 @@
     background: #22514e;
   }
   .teldra-mobile-transform-pad__modes button:disabled { opacity: .45; }
-    .teldra-mobile-transform-pad__axes { display: flex; gap: .4rem; }
+  .teldra-mobile-transform-pad__axes { display: flex; gap: .4rem; }
   .teldra-mobile-transform-pad__axes button {
     flex: 1;
     min-height: 2.75rem;
@@ -101,7 +105,31 @@
   }
   .teldra-mobile-transform-pad__contact { font-size: 1.4rem; color: #81dccb; }
   .teldra-mobile-transform-pad__surface output { max-width: 100%; overflow-wrap: anywhere; }
-  .teldra-mobile-transform-pad__actions { display: flex; gap: .45rem; }
+  .teldra-mobile-transform-pad__step {
+    display: grid;
+    grid-template-columns: 3rem 1fr 3rem;
+    align-items: center;
+    text-align: center;
+    background: #101c26;
+    border-radius: .5rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .teldra-mobile-transform-pad__step small { display: block; color: #b8c8d2; font-size: .72rem; }
+  .teldra-mobile-transform-pad__step button {
+    min-height: 44px;
+    background: #263d4d;
+    color: #93e8da;
+    border: 1px solid #526b7a;
+    border-radius: .45rem;
+    font-size: 1.2rem;
+  }
+  .teldra-mobile-transform-pad__actions {
+    display: flex;
+    gap: .45rem;
+    position: sticky;
+    bottom: 0;
+    background: #14222d;
+  }
   .teldra-mobile-transform-pad__actions button {
     flex: 1;
     min-height: 2.75rem;
@@ -125,14 +153,14 @@
   .teldra-mobile-transform-pad__feedback label {
     display: inline-flex;
     align-items: center;
-    min-height: 2.4rem;
+    min-height: 2.75rem;
     gap: .35rem;
   }
   .teldra-mobile-transform-pad__feedback input { width: 1.1rem; height: 1.1rem; accent-color: #81dccb; }
   .teldra-mobile-transform-pad__announcement { margin: 0; font-size: .72rem; color: #b8c8d2; }
   .teldra-mobile-transform-pad__announcement:empty { display: none; }
 }
-@media (max-width: 48rem) and (max-height: 35rem) {
-  .teldra-mobile-transform-pad { bottom: .25rem; width: min(17rem, calc(100% - 1rem)); }
+@media (max-width: 48rem) and (max-height: 35rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
+  .teldra-mobile-transform-pad { bottom: max(.25rem, env(safe-area-inset-bottom)); width: min(17rem, calc(100% - 1rem)); }
   .teldra-mobile-transform-pad__surface { min-height: 4.6rem; }
 }
