@@ -16,7 +16,7 @@ test("a slow demo load never overwrites a project the user opened after it", asy
     await route.continue();
   });
   await page.addInitScript(() => Object.defineProperty(window, "showOpenFilePicker", { value: undefined, configurable: true }));
-  await page.goto("./");
+  await page.goto("./?demo=21d");
   await expect.poll(() => demoRequested).toBe(true);
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Open .teldra", exact: true }).click();
@@ -41,7 +41,7 @@ test("cancelling the file picker while the demo loads leaves the demo load untou
     await route.continue().catch(() => { demoAborted = true; });
   });
   await page.addInitScript(() => Object.defineProperty(window, "showOpenFilePicker", { value: undefined, configurable: true }));
-  await page.goto("./");
+  await page.goto("./?demo=21d");
   await expect.poll(() => demoRequested).toBe(true);
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Open .teldra", exact: true }).click();

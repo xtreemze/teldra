@@ -28,6 +28,7 @@ import type { FurnitureMeasuredBounds } from "./furniture-bounds.js";
 import { applySceneMeshUpdate, type SceneMeshUpdateContext } from "./scene-mesh-update.js";
 import type { SceneMeshApplyResult, SceneMeshUpdate } from "@teldra/projection";
 import { createMeshBatch, type BatchPart, type MeshBatch } from "./mesh-batching.js";
+import { installBatchedRenderCandidates } from "./render-candidates.js";
 import { RendererLifecycle, planEngineInit, type RendererLifecycleEvent, type RendererState, type EngineInitFallback } from "./renderer-lifecycle.js";
 import { registerBuiltInLoaders } from "@babylonjs/loaders/dynamic";
 import {
@@ -203,6 +204,7 @@ export async function createBabylonTwinRuntime(
   let physicalMeshes: AbstractMesh[] = [];
   const batchesByMesh = new Map<AbstractMesh, MeshBatch>();
   const batchByPart = new Map<AbstractMesh, MeshBatch>();
+  let invalidateRenderCandidates: (() => void) | undefined;
   const furniture = new FurnitureGizmoBridge(scene, Matrix.FromArray(manifest.scene.canonicalToScene),
     id => meshesByCanonicalId.get(id) ?? []);
   let sceneMeshRevision: number | null = null;
@@ -516,6 +518,7 @@ export async function createBabylonTwinRuntime(
         touched.set(element.canonicalId, [...(touched.get(element.canonicalId) ?? []), ...(meshesByCanonicalId.get(element.canonicalId) ?? [])]);
       const result = applySceneMeshUpdate(context, update);
       if (result.ok) {
+        invalidateRenderCandidates?.();
         // Regenerated meshes already carry canonical IFC truth: no projected placement delta may survive on them.
         for (const [id, olds] of touched) furniture.invalidate(id, olds);
         if (touched.size) {
@@ -826,6 +829,9 @@ export async function createBabylonTwinRuntime(
           for (const part of batch.parts) batchByPart.set(part.mesh, batch);
           const parts = meshesByCanonicalId.get(identity.canonicalId) ?? [];
           parts.push(batch.mesh); meshesByCanonicalId.set(identity.canonicalId, parts);
+        }
+        if (batchByPart.size > 0) {
+          invalidateRenderCandidates = installBatchedRenderCandidates(scene, mesh => batchByPart.has(mesh));
         }
         // The floor material is explicitly source-bound and textured.
         // No walls, furniture, or untextured ceilings are affected.

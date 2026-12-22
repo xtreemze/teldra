@@ -8,6 +8,8 @@ export type FurnitureGeometryScale = readonly [number, number, number];
 export interface IfcFurnitureAdapter {
   read(bytes: Uint8Array, ifcGlobalId: string): FurnitureWorldPose;
   write(bytes: Uint8Array, ifcGlobalId: string, pose: FurnitureWorldPose): Uint8Array;
+  /** Optional parser scope for synchronous reads of one immutable byte revision. */
+  withReadScope?<T>(bytes: Uint8Array, read: () => T): T;
   /** Optional: only supported per-instance IFC4 mapped geometry. */
   readScale?(bytes: Uint8Array, ifcGlobalId: string): FurnitureGeometryScale;
   writeScale?(bytes: Uint8Array, ifcGlobalId: string, scale: FurnitureGeometryScale): Uint8Array;
@@ -98,6 +100,18 @@ export class IfcFurnitureEditor {
   readScale(ifcGlobalId: string): FurnitureGeometryScale {
     if (!this.#adapter.readScale) throw new Error("This IFC editor has no mapped-geometry scale adapter.");
     return this.#adapter.readScale(this.bytes, ifcGlobalId);
+  }
+  /** A bound, read-only view over one snapshot; never expose or reuse editor-owned bytes. */
+  withRevisionReader<T>(read: (reader: Pick<IfcFurnitureEditor, "read" | "readScale">) => T): T {
+    const bytes = this.bytes;
+    const run = () => read({
+      read: ifcGlobalId => this.#adapter.read(bytes, ifcGlobalId),
+      readScale: ifcGlobalId => {
+        if (!this.#adapter.readScale) throw new Error("This IFC editor has no mapped-geometry scale adapter.");
+        return this.#adapter.readScale(bytes, ifcGlobalId);
+      },
+    });
+    return this.#adapter.withReadScope ? this.#adapter.withReadScope(bytes, run) : run();
   }
   transform(ifcGlobalId: string, pose: FurnitureWorldPose, scale: FurnitureGeometryScale): void {
     if (!this.#adapter.writeScale) throw new Error("IFC geometry scaling is unavailable.");

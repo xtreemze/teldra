@@ -12,7 +12,7 @@ test("21D: duplicate, move, delete, undo/redo, save and reopen real furniture wi
   finally{const line=`21D phase ${name}: ${Date.now()-start} ms`;console.log(line)}
  });
  await phase("open",async()=>{
-  await page.goto("./?e2e=1");
+  await page.goto("./?demo=21d&e2e=1");
   await expect(page.getByTestId("viewport-status")).toHaveText("ready",{timeout:150000});
  });
  const objects=page.getByRole("list",{name:"Building objects",exact:true});
@@ -78,6 +78,20 @@ test("21D: duplicate, move, delete, undo/redo, save and reopen real furniture wi
   await page.getByRole("button",{name:"Undo",exact:true}).click();
   await settled();
  });
+ // Move a baked original too, so reopening must validate a saved scene
+ // placement against the separate source and current IFC revisions.
+ let originalStartX=0;
+ await phase("move-baked-original",async()=>{
+  await target.click();
+  await tools.getByRole("button",{name:"Move",exact:true}).click();
+  await expect(x).toBeVisible();
+  originalStartX=Number(await x.inputValue());
+  expect(Number.isFinite(originalStartX)).toBe(true);
+  await x.fill(String(originalStartX+0.25));
+  await page.getByRole("button",{name:"Apply placement",exact:true}).click();
+  const savedDeltas=await page.evaluate(()=>(window as any).__teldraE2E.controller.placementOverrides.length);
+  expect(savedDeltas).toBeGreaterThan(0);
+ });
  const path=testInfo.outputPath("21d-lifecycle.teldra");
  await phase("save-download",async()=>{
   const pending=page.waitForEvent("download");
@@ -106,13 +120,17 @@ test("21D: duplicate, move, delete, undo/redo, save and reopen real furniture wi
  await tools.getByRole("button",{name:"Move",exact:true}).click();
  expect(Number(await page.getByLabel("Position X (m)",{exact:true}).inputValue())).toBeCloseTo(startX+1,3);
  await page.keyboard.press("Escape");
+ await target.click();
+ await tools.getByRole("button",{name:"Move",exact:true}).click();
+ expect(Number(await x.inputValue())).toBeCloseTo(originalStartX+0.25,3);
+ await page.keyboard.press("Escape");
  expect(errors).toEqual([]);
 });
 
 const percentile=(values:number[],p:number)=>{const s=[...values].sort((a,b)=>a-b);return s[Math.min(s.length-1,Math.ceil(p*s.length)-1)]!;};
 test("21D: incremental scene regeneration timing (cold and warm, >=10 runs each of duplicate, undo, delete, restore)",async({page})=>{
  test.setTimeout(600000);
- await page.goto("./?e2e=1");
+ await page.goto("./?demo=21d&e2e=1");
  await expect(page.getByTestId("viewport-status")).toHaveText("ready",{timeout:150000});
  const objects=page.getByRole("list",{name:"Building objects",exact:true});
  await objects.getByRole("button",{name:/ furniture$/}).first().click();

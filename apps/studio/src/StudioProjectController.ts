@@ -34,6 +34,7 @@ export interface StudioBuildingContext extends StudioBuildingData {
 }
 /** What the controller needs from a loaded 3D viewport: the mesh sink plus the manifest the scene was built from. */
 export interface SceneRenderer { readonly sink: SceneMeshSink; readonly manifest: TeldraSceneManifest }
+type RevisionReader = Pick<IfcFurnitureEditor, "read" | "readScale">;
 const FURNITURE_KINDS = ["furniture", "fixture", "other", "distribution-element"];
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((value, index) => value === b[index]);
 
@@ -398,14 +399,14 @@ export class StudioProjectController {
     return newId;
   }
   /**
-   * Why this object cannot be removed, decided before any click (null: removable). Same vetoes the command applies:
-   * attached twin devices, then IFC hosting (openings, fillings, dependent placements) once the IFC session is prepared.
+   * Cheap twin eligibility is available during selection. Explicit delete preflight
+   * also evaluates IFC hosting; the write command rechecks both boundaries.
    */
-  removalBlock(canonicalId: string): string | null {
+  removalBlock(canonicalId: string, { checkIfc = true } = {}): string | null {
     if (!this.#building) return "This project has no editable IFC scene.";
     try { assertFurnitureRemovable(this.twin, canonicalId); }
     catch (error) { if (error instanceof FurnitureRemovalVetoError) return error.message; throw error; }
-    if (!this.#ifc) return null; // `prepareRemovalCheck` loads the IFC session; `removeFurniture` re-checks authoritatively.
+    if (!checkIfc || !this.#ifc) return null; // Explicit deletion prepares the session and rechecks authoritatively.
     const ref = this.twin.building.refs.find(value => value.id === canonicalId)!;
     const cached = this.#removalChecks.get(canonicalId); // the IFC parse is costly; re-run only when the IFC changed
     if (cached && cached.version === this.#ifcVersion) return cached.reason;
@@ -606,21 +607,27 @@ export class StudioProjectController {
   #placementCache: { version: number; value: readonly ScenePlacementOverride[] } | undefined;
   #liveCache: { ifc: number; scene: number; value: readonly ScenePlacementOverride[] } | undefined;
   get placementOverrides(): readonly ScenePlacementOverride[] {
+    return this.#placementOverridesFor();
+  }
+  #placementOverridesFor(reader?: RevisionReader): readonly ScenePlacementOverride[] {
     if (this.#placementCache?.version === this.#ifcVersion) return this.#placementCache.value;
-    const value = this.#computePlacementOverrides();
+    const value = reader ? this.#computePlacementOverrides(reader)
+      : this.#ifc && this.#sourcePoses.size
+        ? this.#ifc.withRevisionReader(current => this.#computePlacementOverrides(current))
+        : this.#computePlacementOverrides();
     this.#placementCache = { version: this.#ifcVersion, value };
     return value;
   }
-  #computePlacementOverrides(): readonly ScenePlacementOverride[] {
+  #computePlacementOverrides(reader?: RevisionReader): readonly ScenePlacementOverride[] {
     const context = this.#building;
     if (!context) return [];
     const live = new Set(this.twin.building.refs.map(ref => ref.id));
     const result = new Map(context.placements.filter(entry => live.has(entry.canonicalId)).map((entry) => [entry.canonicalId, entry]));
-    if (this.#ifc) for (const [id, source] of this.#sourcePoses) {
+    if (reader) for (const [id, source] of this.#sourcePoses) {
       if (!this.twin.building.refs.some(value => value.id === id) || !this.#inGlb(id)) continue;
-      const ref = this.#furnitureRef(id); const current = this.#ifc.read(ref.ifcGlobalId);
+      const ref = this.#furnitureRef(id); const current = reader.read(ref.ifcGlobalId);
       const originalScale = this.#sourceScales.get(id);
-      const currentScale = originalScale && this.#ifc.readScale(ref.ifcGlobalId);
+      const currentScale = originalScale && reader.readScale(ref.ifcGlobalId);
       const ratio = originalScale && currentScale && currentScale.map((value, i) => value / originalScale[i]!) as [number, number, number];
       const alteredScale = ratio && ratio.some(value => Math.abs(value - 1) > 1e-8);
       result.set(id, {
@@ -638,23 +645,24 @@ export class StudioProjectController {
    */
   get liveSceneOverrides(): readonly ScenePlacementOverride[] {
     if (this.#liveCache && this.#liveCache.ifc === this.#ifcVersion && this.#liveCache.scene === this.#sceneVersion) return this.#liveCache.value;
-    const value = this.#computeLiveOverrides();
+    const value = this.#renderBaseline.size && this.#ifc
+      ? this.#ifc.withRevisionReader(current => this.#computeLiveOverrides(current))
+      : this.placementOverrides;
     this.#liveCache = { ifc: this.#ifcVersion, scene: this.#sceneVersion, value };
     return value;
   }
-  #computeLiveOverrides(): readonly ScenePlacementOverride[] {
-    const persisted = this.placementOverrides;
-    if (!this.#renderBaseline.size || !this.#ifc) return persisted;
+  #computeLiveOverrides(reader: RevisionReader): readonly ScenePlacementOverride[] {
+    const persisted = this.#placementOverridesFor(reader);
     const live = new Map(persisted.map(entry => [entry.canonicalId, entry]));
     for (const [id, baseline] of this.#renderBaseline) {
       live.delete(id);
       const ref = this.twin.building.refs.find(value => value.id === id);
       if (!baseline.pose || !ref || !this.#sync?.renders(id, ref.ifcGlobalId)) continue; // pending: mesh already equals IFC
-      const current = this.#ifc.read(ref.ifcGlobalId);
+      const current = reader.read(ref.ifcGlobalId);
       let ratio: [number, number, number] | undefined;
       if (baseline.scale) {
         try {
-          const now = this.#ifc.readScale(ref.ifcGlobalId);
+          const now = reader.readScale(ref.ifcGlobalId);
           const next = now.map((value, i) => value / baseline.scale![i]!) as [number, number, number];
           if (next.some(value => Math.abs(value - 1) > 1e-8)) ratio = next;
         } catch { ratio = undefined; }
@@ -758,19 +766,41 @@ function poseDelta(source: FurnitureWorldPose, current: FurnitureWorldPose, scal
     current.position[1]-a10*source.position[0]-a11*source.position[1],
     current.position[2]-sz*source.position[2],1];
 }
+/** Optional adapter scope for batched reads of a single immutable IFC revision. */
+export type IfcScenePlacementReader = Pick<IfcFurnitureAdapter, "read" | "readScale" | "withReadScope">;
+
 /** Check persisted presentation deltas against both authoritative IFC placements. */
-export function validateIfcScenePlacements(adapter: IfcFurnitureAdapter, sourceBytes: Uint8Array, currentBytes: Uint8Array, placements: readonly ScenePlacementOverride[]): void {
-  for (const placement of placements) {
-    const source = adapter.read(sourceBytes, placement.ifcGlobalId);
-    const current = adapter.read(currentBytes, placement.ifcGlobalId);
-    const oldScale = adapter.readScale ? (() => { try { return adapter.readScale!(sourceBytes, placement.ifcGlobalId); } catch { return null; } })() : null;
-    const newScale = oldScale && adapter.readScale!(currentBytes, placement.ifcGlobalId);
-    const ratio = oldScale && newScale && newScale.map((value, i) => value / oldScale[i]!) as [number, number, number];
-    const scaled = !!ratio && ratio.some(value => Math.abs(value - 1) > 1e-8);
-    if (scaled !== (placement.scale !== undefined) ||
-        (scaled && (placement.scale?.some((v, i) => Math.abs(v-ratio![i]!) > 1e-6) ?? true)))
-      throw new Error("Scene geometry scale does not match authoritative IFC geometry.");
-    const expected = poseDelta(source, current, ratio || undefined);
-    if (placement.matrix.length !== expected.length || expected.some((value, i) => Math.abs(value - placement.matrix[i]!) > 1e-6)) throw new Error(`Scene placement for "${placement.canonicalId}" does not match its IFC placements.`);
-  }
+export function validateIfcScenePlacements(
+  adapter: IfcScenePlacementReader,
+  sourceBytes: Uint8Array,
+  currentBytes: Uint8Array,
+  placements: readonly ScenePlacementOverride[],
+): void {
+  if (placements.length === 0) return;
+  const inRevision = <T>(bytes: Uint8Array, read: () => T): T =>
+    adapter.withReadScope ? adapter.withReadScope(bytes, read) : read();
+
+  // Read each revision as a unit so the native parser opens at most one model at a time.
+  const sourceStates = inRevision(sourceBytes, () => placements.map(({ ifcGlobalId }) => {
+    const pose = adapter.read(sourceBytes, ifcGlobalId);
+    let scale: FurnitureGeometryScale | undefined;
+    try { scale = adapter.readScale?.(sourceBytes, ifcGlobalId); }
+    catch { /* Older/source geometry may not have an editable scale. */ }
+    return { pose, scale };
+  }));
+
+  inRevision(currentBytes, () => {
+    for (const [index, placement] of placements.entries()) {
+      const { pose: source, scale: oldScale } = sourceStates[index]!;
+      const current = adapter.read(currentBytes, placement.ifcGlobalId);
+      const newScale = oldScale && adapter.readScale?.(currentBytes, placement.ifcGlobalId);
+      const ratio = oldScale && newScale && newScale.map((value, i) => value / oldScale[i]!) as [number, number, number];
+      const scaled = !!ratio && ratio.some(value => Math.abs(value - 1) > 1e-8);
+      if (scaled !== (placement.scale !== undefined) ||
+          (scaled && (placement.scale?.some((v, i) => Math.abs(v-ratio![i]!) > 1e-6) ?? true)))
+        throw new Error("Scene geometry scale does not match authoritative IFC geometry.");
+      const expected = poseDelta(source, current, ratio);
+      if (placement.matrix.length !== expected.length || expected.some((value, i) => Math.abs(value - placement.matrix[i]!) > 1e-6)) throw new Error(`Scene placement for "${placement.canonicalId}" does not match its IFC placements.`);
+    }
+  });
 }

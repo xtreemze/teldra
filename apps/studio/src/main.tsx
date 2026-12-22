@@ -9,7 +9,7 @@ if (root === null) {
 }
 
 const parameters = new URLSearchParams(location.search);
-const sample = parameters.get("demo") === "sample";
+const autoOpenFullDemo = parameters.get("demo") === "21d";
 const launchedFromFileAssociation = parameters.get("launch") === "file";
 const [launchedFile, setLaunchedFile] = createSignal<FileSystemFileHandle | null>(null);
 type LaunchQueueHost = Window & { launchQueue?: { setConsumer: (callback: (params: { files: FileSystemFileHandle[] }) => void) => void } };
@@ -18,10 +18,29 @@ type LaunchQueueHost = Window & { launchQueue?: { setConsumer: (callback: (param
   if (handle) setLaunchedFile(handle);
 });
 const [downloadProgress, setDownloadProgress] = createSignal("");
-render(() => <BrowserProjectStudio chooseProject={choosePortableProject}
-  autoOpenDemo={!sample && !launchedFromFileAssociation} downloadProgress={downloadProgress()}
+const openFullDemoProject = async (signal: AbortSignal) => {
+  const clearProgress = () => setDownloadProgress("");
+  signal.addEventListener("abort", clearProgress, { once: true });
+  try {
+    return await openDemoProject(`${import.meta.env.BASE_URL}21D.teldra`, {
+      signal,
+      fileName: "21D - Sweet Home 3D.teldra",
+      onProgress: (loaded, total) => {
+        if (signal.aborted) return;
+        setDownloadProgress(total > 0
+          ? `Downloading 21D home: ${Math.min(100, Math.round(loaded / total * 100))}%`
+          : `Downloading 21D home: ${(loaded / 1048576).toFixed(1)} MB`);
+      },
+    });
+  } finally {
+    signal.removeEventListener("abort", clearProgress);
+    if (!signal.aborted) clearProgress();
+  }
+};
+render(() => <BrowserProjectStudio
+  chooseProject={choosePortableProject}
+  autoOpenFullDemo={autoOpenFullDemo && !launchedFromFileAssociation}
+  downloadProgress={downloadProgress()}
   launchedFile={launchedFile()} onLaunchHandled={() => setLaunchedFile(null)}
-  openDemoProject={signal => openDemoProject(`${import.meta.env.BASE_URL}${sample ? "demo.teldra" : "21D.teldra"}`, {
-    signal, fileName: sample ? "teldra-demo.teldra" : "21D - Sweet Home 3D.teldra",
-    onProgress: (loaded, total) => setDownloadProgress(total > 0 ? `Downloading 21D home: ${Math.min(100,Math.round(loaded/total*100))}%` : `Downloading 21D home: ${(loaded/1048576).toFixed(1)} MB`),
-  })} />, root);
+  openDemoProject={signal => openDemoProject(`${import.meta.env.BASE_URL}demo.teldra`, { signal })}
+  openFullDemoProject={openFullDemoProject} />, root);

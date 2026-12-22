@@ -1,9 +1,9 @@
 import {expect,test} from "@playwright/test";
 
-test("real Sweet Home 3D demo opens automatically with ready maps and viewport panels",async({page},testInfo)=>{
+test("explicit Sweet Home 3D demo link opens with ready maps and viewport panels",async({page},testInfo)=>{
  test.setTimeout(210000);
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
- await page.goto("./");
+ await page.goto("./?demo=21d");
  await expect(page.getByTestId("viewport-status")).toHaveText("ready",{timeout:150000});
  const assets=JSON.parse((await page.getByTestId("asset-summary").textContent())!);
  expect(assets).toMatchObject({meshParts:9512,visibleMeshParts:4488,hiddenSourceParts:5022,sourcePhongMaterials:467,textures:253,texturesReady:true,localLightSources:22,lightingProfile:"sh3d-preview-v1"});
@@ -77,7 +77,7 @@ test("real Sweet Home 3D demo mobile view opens with scene and appearance contro
  test.setTimeout(180000);
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
  await page.setViewportSize({width:390,height:844});
- await page.goto("./");
+ await page.goto("./?demo=21d");
  await expect(page.getByTestId("viewport-status")).toHaveText("ready",{timeout:150000});
  await expect(page.getByRole("button",{name:"Scene",exact:true})).toHaveAttribute("aria-expanded","false");
  await page.getByRole("button",{name:"Scene",exact:true}).click();
