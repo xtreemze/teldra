@@ -1,10 +1,11 @@
 import {createEffect, createSignal, onCleanup, Show} from "solid-js";
 import type {FurnitureGeometryScale, FurnitureWorldPose} from "@teldra/application";
-import {touchTransformPose, touchScalePreview, type ScaleAxis, type TouchPoint, type TouchTransformMode, type WorldAxis} from "./mobile-transform";
+import {stepPose, scaleByRatio, touchTransformPose, touchScalePreview, type ScaleAxis, type TouchPoint, type TouchTransformMode, type WorldAxis} from "./mobile-transform";
 import "./MobileTransformPad.css";
 import {signalMobileTone} from "./mobile-feedback";
 
 interface MobileTransformPadProps {
+  readonly previewAvailable?: boolean;
   readonly mode: TouchTransformMode;
   readonly pose: () => FurnitureWorldPose;
   readonly scale: () => FurnitureGeometryScale | null;
@@ -77,7 +78,7 @@ export function MobileTransformPad(props: MobileTransformPadProps) {
 
   // Switching tools/axes invalidates the gesture's original coordinate frame.
   createEffect(() => {
-    props.mode; axis(); scaleAxis();
+    props.mode; axis(); scaleAxis(); expanded();
     const wasActive = rollbackActiveGesture();
     contacts.clear();
     setActive(false);
@@ -86,7 +87,7 @@ export function MobileTransformPad(props: MobileTransformPadProps) {
       props.mode === "scale" ? "Pinch with two fingers to scale validated IFC geometry (" + scaleAxis().toUpperCase() + ")." :
       "Slide two fingers vertically to move along world " + axis().toUpperCase() + ".");
   });
-  onCleanup(() => { contacts.clear(); gesture = null; });
+  onCleanup(() => { contacts.clear(); rollbackActiveGesture(); });
 
   const down = (event: PointerEvent) => {
     if (event.pointerType !== "touch") return;
@@ -164,7 +165,40 @@ export function MobileTransformPad(props: MobileTransformPadProps) {
     setActive(false);
   };
 
+  const increment = () => props.mode === "rotate"
+    ? props.rotationSnap || Math.PI / 180
+    : props.translationSnap || 0.01;
+  const format = (n: number) => Number(n.toFixed(4));
+  const readout = () => {
+    if (props.mode === "scale") {
+      const factors = props.scale();
+      if (!factors) return "Scale unavailable";
+      const local = scaleAxis();
+      return (local === "all" ? factors : [factors[{x: 0, y: 1, z: 2}[local]]!])
+        .map(n => format(n) + "×").join("  ");
+    }
+    const pose = props.pose();
+    if (props.mode === "rotate") return format(pose.yawRadians * 180 / Math.PI) + "°";
+    return format(pose.position[{x: 0, y: 1, z: 2}[axis()]]!) + " m";
+  };
+  const nudge = (direction: -1 | 1) => {
+    if (active()) return;
+    if (props.mode === "scale") {
+      const base = props.scale();
+      const next = base && scaleByRatio(base, 1.05 ** direction, scaleAxis());
+      if (!next) { setAnnouncement("Scale outside the supported range."); return; }
+      props.onScalePreview(next);
+    } else {
+      const next = stepPose(props.pose(), props.mode, axis(), direction, increment());
+      if (!next) { setAnnouncement("Invalid transform step."); return; }
+      props.onPreview(next);
+    }
+    setAnnouncement("Preview " + readout());
+    cue();
+  };
+
   return <section class="teldra-mobile-transform-pad" aria-label="Mobile transform gestures">
+    <Show when={props.previewAvailable !== false} fallback={<span>Open Numbers to edit this object without a 3D mesh.</span>}>
     <div class="teldra-mobile-transform-pad__header">
       <button type="button" aria-expanded={expanded()} aria-controls="teldra-mobile-transform-details"
         onClick={() => setExpanded(!expanded())}>
@@ -183,7 +217,6 @@ export function MobileTransformPad(props: MobileTransformPadProps) {
           </button>)}
       </div>
     </Show>
-    <div id="teldra-mobile-transform-details" class="teldra-mobile-transform-pad__details" hidden={!expanded()}>
     <Show when={props.mode === "translate"} fallback={
       <Show when={props.mode === "scale"} fallback={<p class="teldra-mobile-transform-pad__axis-label">World Z rotation only</p>}>
         <div class="teldra-mobile-transform-pad__axes" role="group" aria-label="Scale local IFC geometry axis">
@@ -199,6 +232,16 @@ export function MobileTransformPad(props: MobileTransformPadProps) {
             onClick={() => setAxis(value)}>{value.toUpperCase()}</button>)}
       </div>
     </Show>
+    <div class="teldra-mobile-transform-pad__step" role="group" aria-label="Fine adjustment">
+      <button type="button" aria-label="Decrease preview" disabled={active()} onClick={() => nudge(-1)}>−</button>
+      <div>
+        <strong>{readout()}</strong>
+        <small>{props.mode === "scale" ? "÷ or × 1.05" : props.mode === "rotate"
+          ? format(increment() * 180 / Math.PI) + "° step" : format(increment() * 1000) + " mm step"}</small>
+      </div>
+      <button type="button" aria-label="Increase preview" disabled={active()} onClick={() => nudge(1)}>+</button>
+    </div>
+    <div id="teldra-mobile-transform-details" class="teldra-mobile-transform-pad__details" hidden={!expanded()}>
     <div class="teldra-mobile-transform-pad__surface" classList={{"is-active": active()}}
       role="group" aria-label="Two-finger transform touch area"
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
@@ -206,14 +249,15 @@ export function MobileTransformPad(props: MobileTransformPadProps) {
       <output data-testid="mobile-transform-delta" aria-live="off">{label()}</output>
     </div>
     </div>
+    </Show>
     <div class="teldra-mobile-transform-pad__actions" role="group" aria-label="Touch transform actions">
-      <button type="button" onClick={() => { cue(680); props.onApply(); }}>Apply</button>
+      <button type="button" disabled={active()} onClick={() => { cue(680); props.onApply(); }}>Apply</button>
       <button type="button" onClick={() => { cue(320); props.onCancel(); }}>Cancel</button>
     </div>
     <Show when={expanded()}><div class="teldra-mobile-transform-pad__feedback">
       <label><input type="checkbox" checked={haptics()} onChange={e => { setLocalHaptics(e.currentTarget.checked); props.onHapticsChange?.(e.currentTarget.checked); }} />Haptics</label>
       <label><input type="checkbox" checked={sound()} onChange={e => { setLocalSound(e.currentTarget.checked); props.onSoundChange?.(e.currentTarget.checked); }} />Sound</label>
-      <span>Numeric editing remains available in Inspector</span>
+
     </div></Show>
     <p class="teldra-mobile-transform-pad__announcement" role="status">{announcement()}</p>
   </section>;

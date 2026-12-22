@@ -21,7 +21,7 @@
 /* Keep primary mobile triggers text-only to fit narrow screens even when
  * the Numbers/Gestures action joins the shared workspace toolbar.
  * Secondary toolbars and sheets retain their full iconography. */
-@media (max-width: 48rem) {
+@media (max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
   .teldra-studio-selection-workspace__mobile-header > button > .teldra-studio-icon,
   .teldra-view-controls__mobile > button > .teldra-studio-icon {
     display: none;

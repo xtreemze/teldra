@@ -89,7 +89,13 @@ export function touchScalePreview(
   const initial = distance(...start), final = distance(...current);
   if (initial < 32 || final < 24) return null;
   const ratio = final / initial;
-  if (!Number.isFinite(ratio) || ratio <= 0) return null;
+  const scale = scaleByRatio(base, ratio, axis);
+  return scale ? {scale, ratio} : null;
+}
+
+export function scaleByRatio(base: FurnitureGeometryScale, ratio: number, axis: ScaleAxis): FurnitureGeometryScale | null {
+  if (!Number.isFinite(ratio) || ratio <= 0 ||
+      base.some(v => !Number.isFinite(v) || v <= 0 || v > 1000)) return null;
   const scale: [number, number, number] = [...base];
   for (const key of ["x", "y", "z"] as const) {
     if (axis !== "all" && key !== axis) continue;
@@ -98,5 +104,20 @@ export function touchScalePreview(
     if (!Number.isFinite(value) || value < 0.000001 || value > 1000) return null;
     scale[index] = value;
   }
-  return {scale, ratio};
+  return scale;
+}
+
+/** One tap advances to the next absolute snap line, even from an off-grid draft. */
+export function stepPose(base: FurnitureWorldPose, mode: "translate" | "rotate", axis: WorldAxis,
+  direction: -1 | 1, step: number): FurnitureWorldPose | null {
+  if (step <= 0 || ![...base.position, base.yawRadians, step].every(Number.isFinite)) return null;
+  const index = {x: 0, y: 1, z: 2}[axis];
+  const current = mode === "rotate" ? base.yawRadians : base.position[index]!;
+  // Ignore roundoff at exact multiples when alternating directions.
+  const next = direction * (Math.floor(direction * current / step + 1e-9) + 1) * step;
+  if (!Number.isFinite(next)) return null;
+  if (mode === "rotate") return {...base, yawRadians: next};
+  const position: [number, number, number] = [...base.position];
+  position[index] = next;
+  return {...base, position};
 }

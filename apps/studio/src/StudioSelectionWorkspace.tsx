@@ -45,35 +45,35 @@ export interface StudioSelectionWorkspaceProps {
 
 /** Decided once at load: later navigation inside the app may drop the query string. */
 const E2E_SURFACE = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("e2e");
+const compactQuery = "(max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse)";
+const compact = () => window.matchMedia(compactQuery).matches;
 const FURNITURE_KINDS = ["furniture", "fixture", "other", "distribution-element"];
 
 export function StudioSelectionWorkspace(
   props: StudioSelectionWorkspaceProps,
 ) {
   const [selectionVersion, setSelectionVersion] = createSignal(0);
-  const [sceneOpen, setSceneOpen] = createSignal(typeof window === "undefined" || !window.matchMedia("(max-width: 48rem)").matches);
-  const [inspectorOpen, setInspectorOpen] = createSignal(
-    Boolean(props.controller.selectedCanonicalId) &&
-    (typeof window === "undefined" || !window.matchMedia("(max-width: 48rem)").matches),
-  );
+  type Tray = "scene" | "inspector" | "project" | "view" | "context";
+  const [tray, setTray] = createSignal<Tray | null>(null);
+  const sceneOpen = () => tray() === "scene";
+  const inspectorOpen = () => tray() === "inspector";
+  const mobileProjectOpen = () => tray() === "project";
+  const mobileViewOpen = () => tray() === "view";
+  const mobileContextOpen = () => tray() === "context";
+  const toggleTray = (name: Tray) => setTray(current => current === name ? null : name);
+  const closeTray = (name: Tray) => setTray(current => current === name ? null : current);
   const [search, setSearch] = createSignal("");
   const [wallDraftOpen, setWallDraftOpen] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
   const [rebaking, setRebaking] = createSignal(false);
   const [actionError, setActionError] = createSignal("");
-  const [mobileProjectOpen, setMobileProjectOpen] = createSignal(false);
-  const [mobileViewOpen, setMobileViewOpen] = createSignal(false);
-  const [mobileContextOpen, setMobileContextOpen] = createSignal(false);
   const [sceneDetent, setSceneDetent] = createSignal<MobileSheetDetent>("half");
   const [inspectorDetent, setInspectorDetent] = createSignal<MobileSheetDetent>("half");
   const setMobileDetent = (kind: "scene" | "inspector", detent: MobileSheetDetent) => {
     (kind === "scene" ? setSceneDetent : setInspectorDetent)(detent);
     tactile("menu");
   };
-  const closeMobileSheet = (kind: "scene" | "inspector") => {
-    if (kind === "scene") setSceneOpen(false);
-    else setInspectorOpen(false); // During IFC edits this reveals the existing gesture pad; no cancel.
-  };
+  const closeMobileSheet = (kind: "scene" | "inspector") => closeTray(kind);
   const initialFeedback = readMobileFeedbackPreferences();
   const [mobileHapticsEnabled, setMobileHapticsEnabled] = createSignal(initialFeedback.hapticsEnabled);
   const [mobileSoundEnabled, setMobileSoundEnabled] = createSignal(initialFeedback.soundEnabled);
@@ -139,15 +139,14 @@ export function StudioSelectionWorkspace(
     if (canonicalId !== props.controller.selectedCanonicalId) { stopFurnitureEdit(); setEditRequest(0); }
     props.controller.selectCanonicalId(canonicalId);
     if (canonicalId !== null) {
-      if (window.matchMedia("(max-width: 48rem)").matches) {
-        setSceneOpen(false);
-        setInspectorOpen(false);
+      if (compact()) {
+        setTray(null);
       } else {
-        setInspectorOpen(true);
+        setTray("inspector");
       }
       tactile("select");
     }
-    setMobileContextOpen(false);
+    closeTray("context");
     refreshSelection();
   };
 
@@ -308,7 +307,7 @@ export function StudioSelectionWorkspace(
       // IfcFurnitureEdit already rejects unsupported Scale before calling this callback.
       editSession.setMode(editMode());
       setEditingFurniture(true);
-      if (window.matchMedia("(max-width: 48rem)").matches) setInspectorOpen(false);
+      if (compact()) closeTray("inspector");
       if (transformModal()) {
         numericStartPose = props.controller.furniturePose(id);
         const support = props.controller.furnitureScaleStatus(id);
@@ -319,17 +318,12 @@ export function StudioSelectionWorkspace(
     } catch (error) { setActionError(error instanceof Error ? error.message : String(error)); }
   };
   const startMobileFurnitureEdit = (mode: "translate" | "rotate" | "scale") => {
-    if (!["furniture", "fixture", "other", "distribution-element"].includes(selectedBuildingRef()?.kind ?? "") || !viewport()) return;
+    if (!FURNITURE_KINDS.includes(selectedBuildingRef()?.kind ?? "") || !viewport()) return;
     // Scale eligibility cannot be known before asynchronous IFC preparation.
     // IfcFurnitureEdit rejects unsupported Scale with an explicit error before opening a session.
     setTransformMessage("");
     setEditMode(mode);
-    setMobileContextOpen(false);
-    setMobileProjectOpen(false);
-    setMobileViewOpen(false);
-    // Only compact layouts trade the scene browser for the inspector; desktop shows both.
-    if (window.matchMedia("(max-width: 48rem)").matches) setSceneOpen(false);
-    setInspectorOpen(true);
+    setTray("inspector");
     if (editingFurniture()) {
       editSession?.setMode(mode);
       if (mode === "translate") editSession?.setAxisConstraint(null);
@@ -346,6 +340,12 @@ export function StudioSelectionWorkspace(
       if (mode === "translate") editSession?.setAxisConstraint(null);
     } else startMobileFurnitureEdit(mode);
   };
+  const TransformActions = () => <>
+    <button type="button" disabled={!viewport()} onClick={() => startMobileFurnitureEdit("translate")}><StudioIcon name="move" /> Move</button>
+    <button type="button" disabled={!viewport()} onClick={() => startMobileFurnitureEdit("rotate")}><StudioIcon name="rotate" /> Rotate</button>
+    <button type="button" disabled={!viewport()} onClick={() => startMobileFurnitureEdit("scale")}><StudioIcon name="scale" /> Scale</button>
+  </>;
+  const mobileEditable = () => Boolean(props.controller.editableScene && FURNITURE_KINDS.includes(selectedBuildingRef()?.kind ?? ""));
   const transformUnavailable = (): TransformUnavailable | undefined => {
     if (!selectedCanonicalId()) return {
       reason: "Nothing is selected.",
@@ -393,21 +393,10 @@ export function StudioSelectionWorkspace(
   };
   const openMobileContext = () => {
     if (!selectedCanonicalId() || editingFurniture()) return;
-    setMobileProjectOpen(false);
-    setMobileViewOpen(false);
-    setMobileContextOpen(true);
+    setTray("context");
     tactile("menu");
   };
-  const toggleMobileView = () => {
-    const open = !mobileViewOpen();
-    if (open) {
-      setMobileProjectOpen(false);
-      setMobileContextOpen(false);
-      setSceneOpen(false);
-      setInspectorOpen(false);
-    }
-    setMobileViewOpen(open);
-  };
+  const toggleMobileView = () => toggleTray("view");
   createEffect(() => { selectionVersion(); viewport(); projectPlacements(); });
   const [sceneStatus, setSceneStatus] = createSignal(props.controller.sceneSyncStatus);
   const [renderedRevision, setRenderedRevision] = createSignal<number | null>(props.controller.renderedRevision);
@@ -457,7 +446,7 @@ export function StudioSelectionWorkspace(
   const openAddDialog = () => {
     if (addBlockedReason() && !addOpen()) { setTransformMessage(addBlockedReason()!); return; }
     if (editingFurniture()) { setTransformMessage("Apply or cancel the active transform before adding an object."); return; }
-    setMobileContextOpen(false); setMobileProjectOpen(false); setMobileViewOpen(false);
+    setTray(null);
     setAddOpen(true);
     void props.controller.prepareInsertion().then(() => {
       const status = props.controller.insertionStatus();
@@ -500,7 +489,7 @@ export function StudioSelectionWorkspace(
   const requestDelete = () => {
     const ref = lifecycleTarget();
     if (!ref || editingFurniture()) return;
-    setMobileContextOpen(false);
+    closeTray("context");
     const blocked = deleteBlockedReason();
     if (blocked) { setTransformMessage(blocked); return; }
     setDeleteConfirm({ id: ref.id, label: ref.name ?? ref.kind });
@@ -512,7 +501,7 @@ export function StudioSelectionWorkspace(
     try {
       await props.controller.removeFurniture(pending.id);
       setDeleteConfirm(null); setActionError("");
-      setEditRequest(0); refreshSelection(); setInspectorOpen(false);
+      setEditRequest(0); refreshSelection(); closeTray("inspector");
       setTransformMessage(`Deleted ${pending.label} from the IFC. Undo restores it. Save the project to retain it.`);
       tactile("applied");
     } catch (error) {
@@ -551,7 +540,7 @@ export function StudioSelectionWorkspace(
     const selectedId = selectedBuildingRef()?.id;
     const scaleSupport = selectedId ? props.controller.furnitureScaleStatus(selectedId) : null;
     const step = transformShortcut(transformModal(), event,
-      editingFurniture() ? scaleSupport?.supported === true : ["furniture", "fixture", "other", "distribution-element"].includes(selectedBuildingRef()?.kind ?? ""));
+      editingFurniture() ? scaleSupport?.supported === true : FURNITURE_KINDS.includes(selectedBuildingRef()?.kind ?? ""));
     if (!step.handled) return;
     event.preventDefault(); event.stopPropagation();
     if (step.intent === "unsupported" || step.intent === "message") {
@@ -560,7 +549,7 @@ export function StudioSelectionWorkspace(
     }
     if (step.intent === "begin") {
       const ref = selectedBuildingRef();
-      if (!ref || !["furniture", "fixture", "other", "distribution-element"].includes(ref.kind)) {
+      if (!ref || !FURNITURE_KINDS.includes(ref.kind)) {
         setTransformMessage("Select an IFC furniture object before using G, R or S.");
         return;
       }
@@ -577,7 +566,7 @@ export function StudioSelectionWorkspace(
         editSession?.setMode(mode);
         if (mode === "translate") editSession?.setAxisConstraint(null);
       } else {
-        setInspectorOpen(true);
+        setTray("inspector");
         setEditRequest((request) => request + 1);
       }
       setTransformModal(step.state);
@@ -614,19 +603,25 @@ export function StudioSelectionWorkspace(
     }
   };
   onMount(() => {
-    const compact = () => window.matchMedia("(max-width: 48rem)").matches;
+    const layout = window.matchMedia(compactQuery);
+    const changeLayout = () => {
+      if (editingFurniture() && !layout.matches) setTray("inspector");
+      else if (mobileViewOpen() || mobileContextOpen() || mobileProjectOpen()) setTray(null);
+    };
+    layout.addEventListener("change", changeLayout);
+    onCleanup(() => layout.removeEventListener("change", changeLayout));
     const closeOnEscape = (event: KeyboardEvent) => {
       if (addOpen() || !compact() || event.key !== "Escape" || event.defaultPrevented) return;
       // Close a navigation surface before the IFC Escape handler can cancel a draft.
       let trigger = '[data-testid="mobile-scene-trigger"]';
       if (mobileViewOpen()) {
-        setMobileViewOpen(false);
+        closeTray("view");
         trigger = '[data-testid="mobile-view-trigger"]';
       } else if (mobileProjectOpen()) {
-        setMobileProjectOpen(false);
+        closeTray("project");
         trigger = '[data-testid="mobile-project-trigger"]';
       } else if (mobileContextOpen()) {
-        setMobileContextOpen(false);
+        closeTray("context");
         trigger = 'button[aria-label="More object actions"]';
       } else {
         if (editingFurniture()) return; // Escape retains the editor's existing Cancel contract.
@@ -641,12 +636,12 @@ export function StudioSelectionWorkspace(
     const closeOnCanvas = (event: PointerEvent) => {
       if (!compact() || !(event.target instanceof HTMLCanvasElement) ||
           !event.target.classList.contains("teldra-twin-viewport__canvas")) return;
-      setMobileViewOpen(false);
-      setMobileProjectOpen(false);
+      closeTray("view");
+      closeTray("project");
       if (editingFurniture()) return;
       if (sceneOpen()) closeMobileSheet("scene");
       if (inspectorOpen()) closeMobileSheet("inspector");
-      if (mobileContextOpen()) setMobileContextOpen(false);
+      if (mobileContextOpen()) closeTray("context");
     };
     window.addEventListener("keydown", closeOnEscape, true);
     window.addEventListener("keydown", keydown, true);
@@ -664,29 +659,23 @@ export function StudioSelectionWorkspace(
       <div class="teldra-studio-selection-workspace__mobile-header" role="group" aria-label="Mobile Studio navigation">
         <button type="button" data-testid="mobile-scene-trigger" aria-expanded={sceneOpen()} aria-controls="teldra-scene-panel"
           disabled={editingFurniture()} title={editingFurniture() ? "Apply or cancel the active transform first" : "Browse the scene"}
-          onClick={() => {setSceneOpen(!sceneOpen()); setInspectorOpen(false); setMobileProjectOpen(false); setMobileViewOpen(false); setMobileContextOpen(false);}}><StudioIcon name="scene" /> Scene</button>
+          onClick={() => toggleTray("scene")}><StudioIcon name="scene" /> Scene</button>
         <output class="teldra-studio-selection-workspace__mobile-save-state" aria-live="polite">
           <span class="teldra-studio-selection-workspace__save-dot" data-state={dirty() ? "dirty" : "saved"} aria-hidden="true" />
           <span class="teldra-studio-selection-workspace__mobile-save-label">{dirty() ? "Unsaved" : "Saved"}</span>
         </output>
         <Show when={editingFurniture()}><button type="button" aria-expanded={inspectorOpen()} aria-controls="teldra-object-panel"
-          onClick={() => {setInspectorOpen(!inspectorOpen()); setMobileViewOpen(false); setMobileProjectOpen(false);}}>{inspectorOpen() ? "Gestures" : "Numbers"}</button></Show>
+          onClick={() => toggleTray("inspector")}>{inspectorOpen() ? "Gestures" : "Numbers"}</button></Show>
         <button type="button" data-testid="mobile-view-trigger" aria-expanded={mobileViewOpen()} aria-controls="teldra-mobile-view-settings"
           disabled={!viewport()} onClick={toggleMobileView}><StudioIcon name="appearance" /> View</button>
         <button type="button" data-testid="mobile-project-trigger" aria-expanded={mobileProjectOpen()} aria-controls="teldra-mobile-project-menu"
-          onClick={() => {
-            const open = !mobileProjectOpen();
-            if (open) {
-              setMobileViewOpen(false); setMobileContextOpen(false); setSceneOpen(false); setInspectorOpen(false);
-            }
-            setMobileProjectOpen(open);
-          }}><StudioIcon name="project" /> Project</button>
+          onClick={() => toggleTray("project")}><StudioIcon name="project" /> Project</button>
       </div>
       <Show when={mobileProjectOpen()}>
         <div id="teldra-mobile-project-menu" class="teldra-studio-selection-workspace__mobile-project-menu" role="group" aria-label="Mobile project menu">
           <Show when={props.saveMode === "download"}><p class="teldra-studio-selection-workspace__mobile-save-help">Saving downloads a project copy; it does not overwrite the opened file.</p></Show>
-          <button type="button" disabled={!history().canUndo || editingFurniture()} onClick={() => {changeHistory("undo");setMobileProjectOpen(false);}}><StudioIcon name="undo" /> Undo</button>
-          <button type="button" disabled={!history().canRedo || editingFurniture()} onClick={() => {changeHistory("redo");setMobileProjectOpen(false);}}><StudioIcon name="redo" /> Redo</button>
+          <button type="button" disabled={!history().canUndo || editingFurniture()} onClick={() => {changeHistory("undo");closeTray("project");}}><StudioIcon name="undo" /> Undo</button>
+          <button type="button" disabled={!history().canRedo || editingFurniture()} onClick={() => {changeHistory("redo");closeTray("project");}}><StudioIcon name="redo" /> Redo</button>
           <button type="button" disabled={!dirty() || saving() || rebaking() || editingFurniture()} onClick={() => void save()}><StudioIcon name="save" /> {saving() ? "Saving…" : "Save project"}</button>
           <Show when={props.onExportRebakedScene}>
             <button type="button" title="Download a new IFC-verified 3D project; the current project stays open and unchanged"
@@ -715,8 +704,8 @@ export function StudioSelectionWorkspace(
         </div>
       </Show>
       <div class="teldra-studio-selection-workspace__project-actions" role="group" aria-label="Project actions">
-        <button type="button" aria-expanded={sceneOpen()} aria-controls="teldra-scene-panel" onClick={() => {setSceneOpen(!sceneOpen()); if (window.matchMedia("(max-width: 48rem)").matches) setInspectorOpen(false);}}><StudioIcon name="scene" /> Scene</button>
-        <button type="button" aria-expanded={inspectorOpen()} aria-controls="teldra-object-panel" onClick={() => {setInspectorOpen(!inspectorOpen()); if (window.matchMedia("(max-width: 48rem)").matches) setSceneOpen(false);}}><StudioIcon name="inspector" /> Inspector</button>
+        <button type="button" aria-expanded={sceneOpen()} aria-controls="teldra-scene-panel" onClick={() => toggleTray("scene")}><StudioIcon name="scene" /> Scene</button>
+        <button type="button" aria-expanded={inspectorOpen()} aria-controls="teldra-object-panel" onClick={() => toggleTray("inspector")}><StudioIcon name="inspector" /> Inspector</button>
         <output aria-live="polite" data-testid={selectedDevice() ? "project-dirty-state" : undefined}>{dirty() ? "Unsaved changes" : "Saved"}</output>
         <button type="button" disabled={!history().canUndo || editingFurniture()} onClick={() => changeHistory("undo")}><StudioIcon name="undo" /> Undo</button>
         <button type="button" disabled={!history().canRedo || editingFurniture()} onClick={() => changeHistory("redo")}><StudioIcon name="redo" /> Redo</button>
@@ -763,45 +752,50 @@ export function StudioSelectionWorkspace(
         <AddObjectDialog catalog={starterCatalog} blockedReason={addBlockedReason()} busy={lifecycleBusy()}
           onAdd={item => void addCatalogItem(item)} onCancel={() => setAddOpen(false)} />
       </Show>
-      <Show when={selectedCanonicalId() && !sceneOpen() && !inspectorOpen() && !editingFurniture() && !mobileViewOpen() && !mobileProjectOpen()}>
+      <Show when={!tray() && !editingFurniture() && !addOpen() && !deleteConfirm()}>
         <div class="teldra-studio-selection-workspace__mobile-selection" role="group" aria-label="Mobile selection actions">
-          <div class="teldra-studio-selection-workspace__mobile-selection-label">
-            <strong>{selectedDevice()?.name ?? selectedBuildingRef()?.name ?? selectedBuildingRef()?.kind ?? "Selected object"}</strong>
-            <small>{selectedDevice() ? "Device" : selectedBuildingRef()?.kind ?? "Building object"}</small>
-          </div>
-          <Show when={["furniture", "fixture", "other", "distribution-element"].includes(selectedBuildingRef()?.kind ?? "")}>
-            <button type="button" disabled={!viewport()} onClick={() => startMobileFurnitureEdit("translate")}><StudioIcon name="move" /> Move</button>
-            <button type="button" disabled={!viewport()} onClick={() => startMobileFurnitureEdit("rotate")}><StudioIcon name="rotate" /> Rotate</button>
+          <Show when={selectedCanonicalId()}>
+            <strong class="teldra-studio-selection-workspace__mobile-selection-label">
+              {selectedDevice()?.name ?? selectedBuildingRef()?.name ?? selectedBuildingRef()?.kind ?? "Selected object"}
+            </strong>
           </Show>
-          <button type="button" onClick={() => {setInspectorOpen(true);setMobileContextOpen(false);}}>Details</button>
-          <Show when={transformUnavailable()}>{info =>
-            <p class="teldra-studio-selection-workspace__mobile-reason" role="status" data-testid="mobile-transform-unavailable-reason">
-              {info().reason} <strong>Workaround:</strong> {info().workaround}
-            </p>}</Show>
-          <button type="button" aria-label="More object actions" aria-expanded={mobileContextOpen()} onClick={openMobileContext}>···</button>
+          <Show when={mobileEditable()} fallback={
+            <button type="button" onClick={() => { setWallDraftOpen(true); setTray("scene"); }}>
+              <StudioIcon name="wall" /> Wall draft
+            </button>
+          }>
+            <TransformActions />
+          </Show>
+          <Show when={props.controller.editableScene}>
+            <button type="button" aria-label="Add object" aria-haspopup="dialog" disabled={lifecycleBusy() || !!addBlockedReason()}
+              title={addBlockedReason()} onClick={openAddDialog}><StudioIcon name="furniture" /> Add</button>
+          </Show>
+          <Show when={selectedCanonicalId()}>
+            <button type="button" onClick={() => setTray("inspector")}><StudioIcon name="inspector" /> Details</button>
+            <button type="button" aria-label="More object actions" aria-expanded={mobileContextOpen()} onClick={openMobileContext}>
+              <StudioIcon name="more" /> More
+            </button>
+          </Show>
         </div>
       </Show>
       <Show when={mobileContextOpen() && selectedCanonicalId()}>
         <div class="teldra-studio-selection-workspace__mobile-context" role="group" aria-label="Selected object actions">
           <strong>{selectedDevice()?.name ?? selectedBuildingRef()?.name ?? "Selected object"}</strong>
-          <button type="button" onClick={() => {setInspectorOpen(true);setMobileContextOpen(false);}}>Details</button>
-          <Show when={["furniture", "fixture", "other", "distribution-element"].includes(selectedBuildingRef()?.kind ?? "")}>
-            <button type="button" disabled={!viewport()} onClick={() => startMobileFurnitureEdit("translate")}><StudioIcon name="move" /> Move</button>
-            <button type="button" disabled={!viewport()} onClick={() => startMobileFurnitureEdit("rotate")}><StudioIcon name="rotate" /> Rotate</button>
-            <button type="button" aria-describedby="teldra-mobile-scale-explanation"
-              title="Validate mapped IFC geometry for scaling"
-              onClick={() => startMobileFurnitureEdit("scale")}><StudioIcon name="scale" /> Scale</button>
+          <button type="button" onClick={() => setTray("inspector")}>Details</button>
+          <Show when={transformUnavailable()}>{info =>
+            <p class="teldra-studio-selection-workspace__mobile-reason" role="status" data-testid="mobile-transform-unavailable-reason">
+              {info().reason} <strong>Workaround:</strong> {info().workaround}
+            </p>}</Show>
+          <Show when={mobileEditable()}>
+            <TransformActions />
             <button type="button" disabled={!viewport() || lifecycleBusy()} onClick={() => void duplicateSelected()}>Duplicate</button>
             <button type="button" disabled={lifecycleBusy()} onClick={requestDelete}>Delete</button>
-            <p id="teldra-mobile-scale-explanation" class="teldra-studio-selection-workspace__mobile-scale-unavailable">
-              Scale is validated against IFC geometry before editing.
-            </p>
           </Show>
-          <button type="button" onClick={() => setMobileContextOpen(false)}>Close menu</button>
+          <button type="button" onClick={() => closeTray("context")}>Close menu</button>
         </div>
       </Show>
-      <Show when={editingFurniture() && ["furniture", "fixture", "other", "distribution-element"].includes(selectedBuildingRef()?.kind ?? "") && !inspectorOpen()}>
-        <MobileTransformPad mode={editMode()}
+      <Show when={editingFurniture() && FURNITURE_KINDS.includes(selectedBuildingRef()?.kind ?? "") && !tray()}>
+        <MobileTransformPad previewAvailable={Boolean(editSession)} mode={editMode()}
           pose={() => viewportDraft() ?? props.controller.furniturePose(selectedCanonicalId()!)}
           scale={() => viewportScaleDraft() ?? (() => {
             const state = props.controller.furnitureScaleStatus(selectedCanonicalId()!);
@@ -837,7 +831,7 @@ export function StudioSelectionWorkspace(
           gesturesDisabled={editingFurniture() || Boolean(transformModal()) || saving() || mobileContextOpen()}
           onTouchGesture={handleCanvasGesture}
           mobileViewOpen={mobileViewOpen()}
-          onMobileViewOpenChange={setMobileViewOpen}
+          onMobileViewOpenChange={open => open ? setTray("view") : closeTray("view")}
         />
       </section>
 
@@ -860,9 +854,6 @@ export function StudioSelectionWorkspace(
               onClick={() => setWallDraftOpen(value => !value)}>Wall draft (2D)</button></ui-toolbar-button>
             <ui-toolbar-button focusable-when-disabled="false" disabled={addBlockedReason() !== undefined}><button type="button" aria-haspopup="dialog"
               title={addBlockedReason() ?? "Add a catalog object (furniture) to the IFC building"} onClick={openAddDialog}>Add object</button></ui-toolbar-button>
-            <ui-toolbar-button focusable-when-disabled="false" disabled><button type="button" title="Door placement requires IFC hosted-opening authoring and derived scene reconciliation">Door (planned)</button></ui-toolbar-button>
-            <ui-toolbar-button focusable-when-disabled="false" disabled><button type="button" title="Window placement requires IFC hosted-opening authoring and derived scene reconciliation">Window (planned)</button></ui-toolbar-button>
-            <ui-toolbar-button focusable-when-disabled="false" disabled><button type="button" title="Slab authoring requires an IFC geometric representation transaction">Slab (planned)</button></ui-toolbar-button>
           </ui-toolbar>
           <Show when={wallDraftOpen()}>
             <div id="teldra-wall-draft-panel" class="teldra-studio-selection-workspace__wall-draft">
@@ -880,7 +871,7 @@ export function StudioSelectionWorkspace(
                     type="button"
                     aria-pressed={selectedCanonicalId() === device.id}
                     onClick={() => selectCanonicalId(device.id)}
-                    onContextMenu={(event) => {if (!window.matchMedia("(max-width: 48rem)").matches) return;event.preventDefault();selectCanonicalId(device.id);openMobileContext();}}
+                    onContextMenu={(event) => {if (!compact()) return;event.preventDefault();selectCanonicalId(device.id);openMobileContext();}}
                   >
                     <span>{device.name}</span>
                     <code>{device.id}</code>
@@ -900,7 +891,7 @@ export function StudioSelectionWorkspace(
               <p data-testid={`object-category-${category.kind}`}>
                 <strong>{category.label}</strong> {category.count} · {category.editable && props.controller.editableScene ? "editable (move, rotate, duplicate, delete)" : "read-only"}
                 <Show when={category.kind === "wall"}>
-                  {" "}Wall create, edit and remove are tracked in #119, #120 and #121. <button type="button" onClick={() => { setWallDraftOpen(true); setSceneOpen(true); }}
+                  {" "}Wall create, edit and remove are tracked in #119, #120 and #121. <button type="button" onClick={() => { setWallDraftOpen(true); setTray("scene"); }}
                     title="Open an isolated parametric wall draft; does not modify any IFC wall">Go to wall drafting</button>
                 </Show>
               </p>}
@@ -908,7 +899,7 @@ export function StudioSelectionWorkspace(
           </section>
           <h3>Building <span class="teldra-studio-selection-workspace__count">{buildingRefs().length}</span></h3>
           <ul class="teldra-studio-selection-workspace__device-list" aria-label="Building objects">
-            <For each={buildingRefs()}>{(ref) => <li><button type="button" aria-pressed={selectedCanonicalId() === ref.id} onClick={() => selectCanonicalId(ref.id)} onContextMenu={(event) => {if (!window.matchMedia("(max-width: 48rem)").matches) return;event.preventDefault();selectCanonicalId(ref.id);openMobileContext();}}><span>{ref.name ?? ref.kind}</span><small>{ref.kind}</small></button></li>}</For>
+            <For each={buildingRefs()}>{(ref) => <li><button type="button" aria-pressed={selectedCanonicalId() === ref.id} onClick={() => selectCanonicalId(ref.id)} onContextMenu={(event) => {if (!compact()) return;event.preventDefault();selectCanonicalId(ref.id);openMobileContext();}}><span>{ref.name ?? ref.kind}</span><small>{ref.kind}</small></button></li>}</For>
           </ul>
           <Show when={buildingRefs().length === 0}><p class="teldra-studio-selection-workspace__hint">No matching building items.</p></Show>
         </section>
@@ -917,7 +908,7 @@ export function StudioSelectionWorkspace(
           data-mobile-detent={inspectorDetent()}>
         <MobileSheetHandle label="Inspector" detent={inspectorDetent()}
           onDetentChange={next => setMobileDetent("inspector", next)} onClose={() => closeMobileSheet("inspector")} />
-        <Show when={["furniture", "fixture", "other", "distribution-element"].includes(selectedBuildingRef()?.kind ?? "") && selectedBuildingRef()}>{(ref) => <>
+        <Show when={FURNITURE_KINDS.includes(selectedBuildingRef()?.kind ?? "") && selectedBuildingRef()}>{(ref) => <>
           <IfcFurnitureEdit controller={props.controller} canonicalId={ref().id} externalVersion={selectionVersion()} onChange={() => {refreshSelection(); tactile("applied");}}
             onEditingChange={furnitureEditingChanged} onControlsReady={controls => { furnitureControls = controls; }}
             editMode={editMode()} editRequest={editRequest()} viewportDraft={viewportDraft()} viewportScaleDraft={viewportScaleDraft()}
@@ -967,7 +958,7 @@ export function StudioSelectionWorkspace(
                   <section class="teldra-studio-selection-workspace__wall-context" aria-label="IFC wall authoring context">
                     <h3>Wall — IFC authoring</h3>
                     <p>Selected {wall().name ?? "wall"} (<code>{wall().ifcGlobalId}</code>) is IFC-backed. The browser cannot yet author hosted openings or reconcile its native 21D scene geometry.</p>
-                    <button type="button" onClick={() => { setWallDraftOpen(true); setSceneOpen(true); }}
+                    <button type="button" onClick={() => { setWallDraftOpen(true); setTray("scene"); }}
                       title="Open an isolated parametric wall draft; does not modify the selected IFC wall">Open wall drafting tool</button>
                     <button type="button" disabled title="Requires a verified IFC writer, dependency updates and lossless scene regeneration">Edit selected IFC wall (not yet supported)</button>
                   </section>
@@ -976,7 +967,7 @@ export function StudioSelectionWorkspace(
                   <div><dt>Source name</dt><dd>{ref().name ?? "Unnamed"}</dd></div>
                   <div><dt>Type</dt><dd>{ref().kind}</dd></div>
                   <div><dt>IFC GlobalId</dt><dd><code>{ref().ifcGlobalId}</code></dd></div>
-                  <div><dt>Editing</dt><dd>{["furniture", "fixture", "other", "distribution-element"].includes(ref().kind) ? "Furniture placement can be edited below after IFC validation." : "This building item is sourced from IFC."}</dd></div>
+                  <div><dt>Editing</dt><dd>{FURNITURE_KINDS.includes(ref().kind) ? "Furniture placement can be edited below after IFC validation." : "This building item is sourced from IFC."}</dd></div>
                 </dl>}</Show>
               </>
             )}

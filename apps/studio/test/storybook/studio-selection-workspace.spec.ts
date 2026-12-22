@@ -27,6 +27,8 @@ test("shares canonical selection between viewport and device inspector without d
   );
   await expect(page.getByTestId("project-dirty-state")).toHaveCount(0);
 
+  await page.getByRole("button", {name: "Scene", exact: true}).click();
+  await expect(page.locator("#teldra-object-panel")).toBeHidden();
   await page
     .getByRole("list", { name: "Devices", exact: true }).getByRole("button", { name: /Living room floor lamp/ })
     .click();
@@ -104,6 +106,7 @@ test("dispatches authorized light power only through the semantic Studio control
     page.getByTestId("live-availability-capability:living-room-floor-lamp:light"),
   ).toHaveText("online");
 
+  await page.getByRole("button", {name: "Inspector", exact: true}).click();
   const power = page.getByRole("button", { name: "Power" });
   await expect(page.getByTestId("story-last-service-call")).toHaveText("");
   await expect(power).toHaveAttribute("aria-pressed", "true");
@@ -137,6 +140,7 @@ for (const change of ["Revoke physical control", "Disconnect command channel"]) 
     );
     await expect(page.getByTestId("viewport-status")).toHaveText("ready");
     await page.getByRole("button", { name: change, exact: true }).click();
+    await page.getByRole("button", {name: "Inspector", exact: true}).click();
     const power = page.getByRole("button", { name: "Power", exact: true });
     await power.click();
     await expect(page.getByTestId("story-last-service-call")).toHaveText("");
@@ -193,6 +197,7 @@ test("browser scene rebake is opt-in, blocks dirty IFC edits and reports exporte
   await expect(page.getByTestId("workspace-rebake-count")).toHaveText("1");
   await expect(page.getByTestId("transform-shortcut-status")).toContainText("separate validated");
 
+  await page.getByRole("button", {name: "Scene", exact: true}).click();
   await page.getByRole("list",{name:"Devices",exact:true})
     .getByRole("button",{name:/Living room floor lamp/}).click();
   await page.getByRole("textbox",{name:"Device name"}).fill("Modified for rebake");
@@ -234,9 +239,47 @@ test("read-only architectural selection explains unsupported wall editing rather
 test("a project without an editable IFC scene says it is read-only and blocks Add object with a reason", async ({page}) => {
   await page.goto("/iframe.html?id=studio-selectionworkspace--golden-home&viewMode=story");
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+  await page.getByRole("button", {name: "Scene", exact: true}).click();
   await expect(page.getByTestId("read-only-project")).toContainText("Read-only project");
   await expect(page.getByTestId("object-categories")).toContainText("read-only");
   const tools = page.getByRole("toolbar", {name: "Transform tools"});
   await expect(tools.getByRole("button", {name: "Add object", exact: true})).toBeDisabled();
   await expect(page.getByTestId("add-blocked-reason")).toContainText("read-only");
+});
+
+test("Scene and Inspector share a single closed-by-default tray", async ({page}) => {
+  await page.goto("/iframe.html?id=studio-selectionworkspace--golden-home&viewMode=story");
+  await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+  const scene = page.locator("#teldra-scene-panel");
+  const inspector = page.locator("#teldra-object-panel");
+  await expect(scene).toBeHidden();
+  await expect(inspector).toBeHidden();
+  await page.getByRole("button", {name: "Scene", exact: true}).click();
+  await expect(scene).toBeVisible();
+  await scene.getByRole("button", {name: /Living room floor lamp/}).click();
+  await expect(scene).toBeHidden();
+  await expect(inspector).toBeVisible();
+});
+
+test.describe("touch dock", () => {
+  test.use({hasTouch: true});
+  for (const viewport of [{width: 320, height: 568}, {width: 844, height: 390}]) {
+    test("keeps the dock and sheets exclusive at width " + viewport.width, async ({page}) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/iframe.html?id=studio-selectionworkspace--golden-home&viewMode=story");
+      await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+      const dock = page.getByRole("group", {name: "Mobile selection actions"});
+      await expect(dock).toBeInViewport({ratio: 1});
+      await page.getByTestId("mobile-scene-trigger").tap();
+      await expect(dock).toBeHidden();
+      await page.locator("#teldra-scene-panel").getByRole("button", {name: /Living room floor lamp/}).tap();
+      await expect(dock).toBeInViewport({ratio: 1});
+      await expect(dock.getByRole("button", {name: "Move"})).toHaveCount(0);
+      await dock.getByRole("button", {name: "Details"}).tap();
+      await expect(page.locator("#teldra-object-panel")).toBeVisible();
+      await page.getByTestId("mobile-project-trigger").tap();
+      await expect(page.locator("#teldra-object-panel")).toBeHidden();
+      await expect(page.locator("#teldra-mobile-project-menu")).toBeVisible();
+    });
+  }
 });

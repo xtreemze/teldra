@@ -27,7 +27,7 @@
 .teldra-view-controls__diagnostic { display: none; }
 .teldra-view-controls__announcement { position: absolute; left: .75rem; bottom: 4rem; padding: .35rem .55rem; border-radius: .35rem; background: #17212def; }
 .teldra-view-controls__announcement:empty { display: none; }
-@media (max-width: 48rem) {
+@media (max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
   .teldra-twin-viewport__canvas { height: 55vh; min-height: 20rem; }
   .teldra-view-controls { position: static; display: flex; flex-wrap: wrap; gap: .4rem; padding-top: .5rem; pointer-events: auto; }
   .teldra-view-controls > .teldra-view-controls__bar, .teldra-view-controls__navigation > .teldra-view-controls__bar, .teldra-view-controls__navigation > .teldra-view-controls__bar:last-child { position: static; max-width: none; box-shadow: none; }
@@ -54,7 +54,7 @@
 .teldra-twin-viewport__status { position: absolute; bottom: .3rem; left: 1rem; padding: .2rem .4rem; border-radius: .3rem; background: #17212de0; max-width: calc(100% - 2rem); }
 .teldra-twin-viewport > label { position: absolute; bottom: .4rem; right: 1rem; z-index: 5; padding: .25rem .5rem; border-radius: .3rem; background: #17212de8; }
 .teldra-twin-viewport__loading { position: absolute; inset: 0; z-index: 30; display: grid; place-content: center; background: #16232de8; font-size: 1rem; color: #dcecf3; }
-@media(max-width:48rem) {
+@media(max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
  .teldra-view-controls > .teldra-view-controls__bar { top: 6.1rem; left: .5rem; max-width: calc(100% - 1rem); font-size: .7rem; }
  .teldra-orientation { top: auto; bottom: 6.5rem; right: .5rem; width: 120px; height: 120px; }
  .teldra-view-controls__panel { top: 9.1rem; left: .5rem; }
@@ -67,9 +67,9 @@
 
 .teldra-view-controls__panel--appearance { left: 14rem; }
 .teldra-view-controls__panel--appearance .teldra-view-controls__panel-content { display: grid; gap: 1rem; }
-@media(max-width:48rem) { .teldra-view-controls__panel--appearance { left: 13.5rem; } }
+@media(max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) { .teldra-view-controls__panel--appearance { left: 13.5rem; } }
 .teldra-view-controls__panel[open] { z-index: 25; }
-@media(max-width:48rem) {
+@media(max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
  .teldra-view-controls > .teldra-view-controls__bar { display: flex; flex-wrap: nowrap; overflow-x: auto; width: calc(100% - 1rem); max-width: none; height: 2.8rem; }
  .teldra-view-controls > .teldra-view-controls__bar > * { flex-shrink: 0; white-space: nowrap; }
  .teldra-view-controls__panel { top: 9.4rem; }
@@ -86,7 +86,7 @@
 /* Compact controls are intentionally separate from the desktop camera toolbox. */
 .teldra-view-controls__mobile { display: none; }
 
-@media (max-width: 48rem) {
+@media (max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
   .teldra-view-controls > .teldra-view-controls__bar,
   .teldra-view-controls > .teldra-view-controls__navigation,
   .teldra-view-controls > .teldra-view-controls__panel { display: none; }
@@ -167,7 +167,7 @@
 
 
 /* Mobile diagnostics and source visibility belong in View > Layers, not on the canvas. */
-@media (max-width: 48rem) {
+@media (max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
   .teldra-twin-viewport__status,
   .teldra-twin-viewport > .teldra-twin-viewport__source-visibility { display: none; }
   .teldra-view-controls__mobile {
