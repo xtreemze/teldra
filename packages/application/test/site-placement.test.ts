@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import goldenTwin from "../../../fixtures/projects/golden-home/twin.json";
 import type { SitePlacement, TwinProject } from "@teldra/domain";
 import {

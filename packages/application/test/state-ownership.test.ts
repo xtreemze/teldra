@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   AUTHORITATIVE_PROJECT_STATE_KINDS,
   STATE_OWNERSHIP,

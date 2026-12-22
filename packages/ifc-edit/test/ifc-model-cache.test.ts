@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import fixture from "../../../fixtures/ifc/connected-walls/building.ifc?raw";
 import { IfcAPI } from "web-ifc";
 import { IfcWallEditor } from "@teldra/application";

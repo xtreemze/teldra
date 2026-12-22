@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "vite-plus/test";
 import { RendererLifecycle, classifyEngineInitFailure, planEngineInit } from "../src/renderer-lifecycle";
 
 describe("renderer lifecycle contract", () => {

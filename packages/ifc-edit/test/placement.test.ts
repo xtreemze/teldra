@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import fixture from "../../../fixtures/projects/golden-home/building.ifc?raw";
 import { IfcAPI, IFCFURNITURE } from "web-ifc";
 import { emitFixtureEdit } from "./emit-ifc.js";

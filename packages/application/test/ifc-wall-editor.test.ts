@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   IfcWallEditError, IfcWallEditor, type IfcWallAdapter, type IfcWallChange, type IfcWallGeometry, type IfcWallOperation,
 } from "../src/ifc-wall-editor.js";

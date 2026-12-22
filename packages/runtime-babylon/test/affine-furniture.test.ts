@@ -1,4 +1,4 @@
-import {describe,expect,it} from "vitest";
+import {describe,expect,it} from "vite-plus/test";
 import {Matrix,Vector3} from "@babylonjs/core/Maths/math.vector";
 import {factorUprightFurnitureMatrix} from "../src/affine-furniture.js";
 

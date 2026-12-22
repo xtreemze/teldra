@@ -7,3 +7,8 @@ packages:
 allowBuilds:
   esbuild@0.28.2: true
   nx@23.2.1: true
+catalog:
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite-plus: 1.11.1
+overrides:
+  vite@*: "catalog:"

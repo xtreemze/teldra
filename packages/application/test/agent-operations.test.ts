@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { TwinProject } from "@teldra/domain";
 import {
   AGENT_OPERATION_SCHEMA, AgentOperationError, IfcFurnitureEditor, IfcWallEditor, TwinEditor, createAgentOperationSurface, validateAgentSchema,

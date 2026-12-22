@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vite-plus/test";
 import { IfcAPI } from "web-ifc";
 import { IfcWallEditor } from "@teldra/application";
 import { createIfcWallAdapter, readPlanSource } from "@teldra/ifc-edit";

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import synthetic from "../../../fixtures/furniture-catalog/synthetic-boxes.catalog.json" with { type: "json" };
 import {
   findFurnitureCatalogItem,

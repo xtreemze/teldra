@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { numericFurniturePose, numericFurnitureScale, transformShortcut, type TransformModal } from "./transform-shortcuts";
 
 const original = {position: [1, -1, 0] as const, yawRadians: 0};

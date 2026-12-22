@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { rebakeStaticGlb } from "../src/static-glb-rebake.js";
 import { sha256Bytes, type ScenePlacementOverride } from "../src/archive.js";
 

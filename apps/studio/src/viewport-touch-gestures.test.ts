@@ -1,4 +1,4 @@
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "vite-plus/test";
 import {CanvasGestureArbiter} from "./viewport-touch-gestures";
 
 const pointer = (pointerId: number, x: number, y: number, time: number) =>

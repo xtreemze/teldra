@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { nominalDimensionsForScale, scaleForNominalDimensions } from "../src/furniture-dimensions.js";
 
 describe("IFC-backed SH3D nominal dimensions", () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { perpendicularFoot, snapPlanPoint } from "./planEditing";
 import { axisDisplacement, hasTypedEntry, NO_ENTRY, parseTyped, polarTarget } from "./planTyped";
 
