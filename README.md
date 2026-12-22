@@ -43,17 +43,40 @@ See [AGENTS.md](./AGENTS.md) and [docs/architecture](./docs/architecture/) befor
 
 Requirements:
 
-- Node.js 24+
+- Node.js 24.x
 - pnpm 12.8.1
 
 ```bash
-pnpm install
-pnpm typecheck
-pnpm test
+pnpm install --frozen-lockfile
+pnpm run ci
+pnpm run storybook:build
+pnpm run storybook:test
+pnpm run pages:build
 ```
 
-The bootstrap intentionally does not add Babylon.js, deck.gl, React, IfcOpenShell, or Blender dependencies yet. The first merge establishes the authority and projection boundaries those implementations must obey.
+Nx schedules workspace tasks. The pinned Vite+ CLI runs Studio development,
+production bundling and Vitest. Use `pnpm --filter @teldra/studio dev` to
+prepare the verified 21D demo and icons before starting the server. Studio
+and Pages builds require the LFS object named in
+`examples/21d-sweethome3d/demo-manifest.json`. Install the Playwright browser
+with `pnpm --filter @teldra/studio exec playwright install chromium` before
+running browser checks. Run a focused suite from its package with
+`pnpm exec vp test run <path>`. Use `pnpm exec vp lint` and
+`pnpm exec vp fmt --check` for local checks.
 
+### UI SDK
+
+Studio and the Lit elements use the same pinned `@ui-sdk/web` adapter.
+The SDK's Solid adapter requires Solid 2. Studio uses Solid 1, so import
+the Web component entry points next to their consumers and type their JSX
+in `apps/studio/src/ui-sdk.d.ts`. Read the installed component documentation
+under `apps/studio/node_modules/@ui-sdk/web/docs` and the matching guide in
+`apps/studio/node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md`.
+
+The SDK manages toolbar focus, catalog dismissal, text input and toggle
+interactions. Keep native controls and design tokens, and keep selection,
+physical-device acknowledgements and IFC edits in their existing owners.
+Use the Storybook keyboard and accessibility tests when changing these controls.
 
 ## Browser Studio
 

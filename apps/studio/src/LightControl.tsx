@@ -1,3 +1,4 @@
+import "@ui-sdk/web/toggle";
 import { nextBinaryControlValue } from "@teldra/ui-core";
 
 export interface LightControlProps {
@@ -20,15 +21,19 @@ export function LightControl(props: LightControlProps) {
   };
 
   return (
-    <button
-      type="button"
-      class="teldra-light-control"
-      aria-pressed={props.on}
-      disabled={props.disabled}
-      onClick={activate}
+    <ui-toggle
+      pressed={props.on}
+      disabled={props.disabled ?? false}
+      on:pressedchange={event => {
+        activate();
+        // Keep the confirmed state while a physical command is pending or refused.
+        if (props.on !== event.detail.value) event.preventDefault();
+      }}
     >
-      <span class="teldra-light-control__label">{props.label}</span>
-      <span aria-hidden="true">{props.on ? "On" : "Off"}</span>
-    </button>
+      <button type="button" class="teldra-light-control">
+        <span class="teldra-light-control__label">{props.label}</span>
+        <span aria-hidden="true">{props.on ? "On" : "Off"}</span>
+      </button>
+    </ui-toggle>
   );
 }

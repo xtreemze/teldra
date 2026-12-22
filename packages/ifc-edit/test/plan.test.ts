@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vite-plus/test";
 import connected from "../../../fixtures/ifc/connected-walls/building.ifc?raw";
 import golden from "../../../fixtures/projects/golden-home/building.ifc?raw";
 import { IfcAPI } from "web-ifc";

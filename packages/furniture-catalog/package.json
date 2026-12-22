@@ -9,14 +9,14 @@
   "types": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vp test run"
   },
   "dependencies": {
     "@teldra/schemas": "workspace:*",
     "ajv": "8.20.0"
   },
   "devDependencies": {
-    "vitest": "5.0.3"
+    "vite-plus": "catalog:"
   },
   "nx": {
     "tags": ["layer:domain"]

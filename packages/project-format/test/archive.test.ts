@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import goldenAppearance from "../../../fixtures/projects/golden-home/appearance.manifest.json";
 import goldenLighting from "../../../fixtures/projects/golden-home/lighting.manifest.json";
 import goldenScene from "../../../fixtures/projects/golden-home/scene.manifest.json";

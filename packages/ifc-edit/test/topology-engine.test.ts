@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import fixture from "../../../fixtures/ifc/connected-walls/building.ifc?raw";
 import { IfcWallEditor, type IfcWallAdapter, type IfcWallChange, type IfcWallOperation } from "@teldra/application";
 import {

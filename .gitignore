@@ -33,3 +33,4 @@ apps/studio/public/21D.manifest.json
 /.claude/worktrees/
 /apps/site/.astro/
 budget-reports/
+.vitest/

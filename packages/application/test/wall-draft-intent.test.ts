@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { parseWallDraftIntent, serializeWallDraftIntent } from "../src/wall-draft-intent.js";
 
 const wall = {

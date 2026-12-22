@@ -66,3 +66,16 @@ test("a blocked Add object explains why", async ({page}) => {
   await expect(page.getByRole("button", {name: "Add object", exact: true})).toBeDisabled();
   await expect(page.getByTestId("add-blocked-reason")).toContainText("read-only");
 });
+
+test("arrow navigation moves focus without starting an IFC transform", async ({page}) => {
+  await page.goto(story("idle"));
+  const tools = page.getByRole("toolbar", {name: "Transform tools"});
+  const move = tools.getByRole("button", {name: "Move", exact: true});
+  const rotate = tools.getByRole("button", {name: "Rotate", exact: true});
+  await move.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(rotate).toBeFocused();
+  await expect(rotate).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("ArrowLeft");
+  await expect(move).toBeFocused();
+});

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { StudioProjectController } from "../src/StudioProjectController.js";
 import { makeBimReadTools, registerBimWebMcpReadTools } from "../src/bim-webmcp.js";
 

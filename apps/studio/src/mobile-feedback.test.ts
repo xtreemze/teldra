@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { feedbackPattern, signalMobileFeedback, signalMobileSound, soundFrequency } from "./mobile-feedback";
 
 describe("optional mobile haptics", () => {

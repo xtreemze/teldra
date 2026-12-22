@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { mobileSheetSwipe } from "./MobileSheetDetent";
 
 describe("mobile sheet detents", () => {

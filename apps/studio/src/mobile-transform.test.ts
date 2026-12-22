@@ -1,5 +1,5 @@
-import {describe, expect, it} from "vitest";
-import {touchTransformPose} from "./mobile-transform";
+import {describe, expect, it} from "vite-plus/test";
+import {scaleByRatio, stepPose, touchScalePreview, touchTransformPose} from "./mobile-transform";
 
 const origin = {position: [1, 2, 3] as const, yawRadians: Math.PI / 4};
 const a = {x: 30, y: 80};
@@ -35,7 +35,6 @@ describe("mobile touch editing previews", () => {
 });
 
 
-import {touchScalePreview} from "./mobile-transform";
 
 describe("pinch-to-scale IFC geometry previews", () => {
   const start = [{x: 10, y: 90}, {x: 110, y: 90}] as const;
@@ -58,7 +57,6 @@ describe("pinch-to-scale IFC geometry previews", () => {
   });
 });
 
-import {stepPose, scaleByRatio} from "./mobile-transform";
 
 describe("single tap modeling", () => {
   it("moves only the chosen world axis to the next grid line in either direction", () => {
