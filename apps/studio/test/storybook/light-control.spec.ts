@@ -17,3 +17,17 @@ test("Solid light control is interactive and accessible", async ({ page }) => {
 
   expect(accessibility.violations).toEqual([]);
 });
+
+test("keyboard activation follows the owner and never invents a physical acknowledgement", async ({page}) => {
+  const control = page.getByRole("button", { name: /floor lamp/i });
+  await page.goto("/iframe.html?id=studio-lightcontrol--interactive&viewMode=story");
+  await control.press("Space");
+  await expect(control).toHaveAttribute("aria-pressed", "false");
+  await control.press("Enter");
+  await expect(control).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/iframe.html?id=studio-lightcontrol--off&viewMode=story");
+  await control.click();
+  await expect(control).toHaveAttribute("aria-pressed", "false");
+  await page.goto("/iframe.html?id=studio-lightcontrol--disabled&viewMode=story");
+  await expect(control).toBeDisabled();
+});

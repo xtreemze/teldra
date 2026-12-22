@@ -1,3 +1,4 @@
+import "@ui-sdk/web/toggle";
 import { nextBinaryControlValue } from "@teldra/ui-core";
 import { LitElement, css, html } from "lit";
 
@@ -81,15 +82,14 @@ export class TeldraLightControl extends LitElement {
 
   override render() {
     return html`
-      <button
-        type="button"
-        aria-pressed=${String(this.on)}
-        ?disabled=${this.disabled}
-        @click=${() => this.#activate()}
-      >
-        <span class="label">${this.label}</span>
-        <span aria-hidden="true">${this.on ? "On" : "Off"}</span>
-      </button>
+      <ui-toggle .pressed=${this.on} ?disabled=${this.disabled} @pressedchange=${this.#activate}>
+        <button
+          type="button"
+        >
+          <span class="label">${this.label}</span>
+          <span aria-hidden="true">${this.on ? "On" : "Off"}</span>
+        </button>
+      </ui-toggle>
     `;
   }
 }

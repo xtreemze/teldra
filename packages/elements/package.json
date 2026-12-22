@@ -17,6 +17,8 @@
   "dependencies": {
     "@teldra/design-tokens": "workspace:*",
     "@teldra/ui-core": "workspace:*",
+    "@ui-sdk/core": "0.1.0-beta.26",
+    "@ui-sdk/web": "0.1.0-beta.26",
     "lit": "3.3.3"
   },
   "devDependencies": {
