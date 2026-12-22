@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import fixture from "../../../fixtures/osm/overpass-buildings-bbox.json";
 import {
   OVERPASS_ATTRIBUTION,

@@ -9,7 +9,7 @@
   "types": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vp test run"
   },
   "dependencies": {
     "@babylonjs/core": "9.29.0",
@@ -18,7 +18,7 @@
     "@teldra/scene-manifest": "workspace:*"
   },
   "devDependencies": {
-    "vitest": "5.0.3"
+    "vite-plus": "catalog:"
   },
   "nx": {
     "tags": ["layer:runtime"]

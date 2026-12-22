@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { encodeStoredZip, openTeldraArchive, readScenePlacementOverrides, replaceTeldraBuilding, sha256Bytes } from "../src/archive.js";
 import twin from "../../../fixtures/projects/golden-home/twin.json";
 const encode = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));

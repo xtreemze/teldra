@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { AffectedElementLog } from "../src/affected-elements.js";
 import { IfcWallEditor, type IfcWallAdapter } from "../src/ifc-wall-editor.js";
 import { IfcFurnitureEditor, type IfcFurnitureAdapter } from "../src/ifc-furniture-editor.js";

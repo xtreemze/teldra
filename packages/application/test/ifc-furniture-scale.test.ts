@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { IfcFurnitureEditor, type FurnitureWorldPose } from "../src/ifc-furniture-editor.js";
 
 const guid = "16W6mYG0DO8hR8U$bz6FSv";

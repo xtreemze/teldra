@@ -1,4 +1,4 @@
-import {describe, expect, it} from "vitest";
+import {describe, expect, it} from "vite-plus/test";
 import {touchTransformPose} from "./mobile-transform";
 
 const origin = {position: [1, 2, 3] as const, yawRadians: Math.PI / 4};

@@ -1,4 +1,4 @@
-import {it,expect} from "vitest";
+import {it,expect} from "vite-plus/test";
 import {NullEngine} from "@babylonjs/core/Engines/nullEngine";
 import {Scene} from "@babylonjs/core/scene";
 import {CreateBox} from "@babylonjs/core/Meshes/Builders/boxBuilder";

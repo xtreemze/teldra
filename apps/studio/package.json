@@ -4,10 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node ../../tools/site/prepare-home-demo.mjs && node ../../tools/site/generate-pwa-icons.mjs && vite",
-    "build": "node ../../tools/site/prepare-home-demo.mjs && node ../../tools/site/generate-pwa-icons.mjs && vite build && node ../../tools/site/generate-pwa-sw.mjs",
+    "dev": "node ../../tools/site/prepare-home-demo.mjs && node ../../tools/site/generate-pwa-icons.mjs && vp dev",
+    "build": "node ../../tools/site/prepare-home-demo.mjs && node ../../tools/site/generate-pwa-icons.mjs && vp build && node ../../tools/site/generate-pwa-sw.mjs",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run",
+    "test": "vp test run",
     "storybook": "storybook dev -p 6006",
     "storybook:build": "storybook build -o storybook-static",
     "storybook:test": "playwright test",
@@ -43,9 +43,9 @@
     "@storybook/addon-docs": "10.6.0",
     "storybook": "10.6.0",
     "storybook-solidjs-vite": "10.7.2",
-    "vite": "8.3.2",
+    "vite": "catalog:",
     "vite-plugin-solid": "2.11.14",
-    "vitest": "5.0.3"
+    "vite-plus": "catalog:"
   },
   "nx": {
     "tags": [

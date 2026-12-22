@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vite-plus/test";
 import raw from "../../../fixtures/projects/golden-home/building.ifc?raw";
 import catalogJson from "../../../fixtures/furniture-catalog/synthetic-boxes.catalog.json" with { type: "json" };
 import { IfcAPI, IFCFURNITURE, IFCFURNITURETYPE, IFCREPRESENTATIONMAP, IFCRELCONTAINEDINSPATIALSTRUCTURE, IFCRELDEFINESBYTYPE, IFCROOT } from "web-ifc";

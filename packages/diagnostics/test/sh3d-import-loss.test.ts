@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { validateDiagnosticEvent } from "../src/index.js";
 import {
   createSh3dImportLossEvent,

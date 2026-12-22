@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import goldenTwin from "../../../fixtures/projects/golden-home/twin.json";
 import futureTwin from "../../../fixtures/compat/future-twin-9.0.0.json";
 import legacyTwin from "../../../fixtures/compat/legacy-twin-0.0.1.json";

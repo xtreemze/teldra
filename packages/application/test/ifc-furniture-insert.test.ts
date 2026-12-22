@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import catalogJson from "../../../fixtures/furniture-catalog/synthetic-boxes.catalog.json" with { type: "json" };
 import { parseFurnitureCatalog } from "@teldra/furniture-catalog";
 import { IfcFurnitureEditor, type FurnitureInsertRequest, type FurnitureWorldPose } from "../src/ifc-furniture-editor.js";

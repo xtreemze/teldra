@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { TwinProject } from "@teldra/domain";
 import { TwinEditor, createAgentOperationSurface } from "@teldra/application";
 import { registerAgentWebMcpTools, makeAgentWebMcpTools } from "./agent-webmcp.js";

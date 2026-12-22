@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import goldenTwin from "../../../fixtures/projects/golden-home/twin.json";
 import {
   authorizeControlIntent,
