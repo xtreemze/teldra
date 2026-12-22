@@ -1,3 +1,4 @@
+import "@ui-sdk/web/input";
 import { createEffect, createSignal, Show } from "solid-js";
 import type { StudioProjectController } from "./StudioProjectController";
 import "./ProjectDeviceEditor.css";
@@ -142,13 +143,15 @@ export function ProjectDeviceEditor(props: ProjectDeviceEditorProps) {
       <form class="teldra-project-device-editor__form" onSubmit={applyRename}>
         <label for="device-name">Device name</label>
         <div class="teldra-project-device-editor__field-row">
-          <input
-            ref={nameInput}
-            id="device-name"
-            name="device-name"
-            value={requireDevice().name}
-            autocomplete="off"
-          />
+          <ui-input style={{display: "contents"}}>
+            <input
+              ref={nameInput}
+              id="device-name"
+              name="device-name"
+              value={requireDevice().name}
+              autocomplete="off"
+            />
+          </ui-input>
           <button type="submit">Apply name</button>
         </div>
       </form>

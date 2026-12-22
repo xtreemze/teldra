@@ -1,3 +1,5 @@
+import "@ui-sdk/web/input";
+import "@ui-sdk/web/toolbar";
 import { resolveSceneSelection } from "./resolve-scene-selection.js";
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import type { FurnitureEditSession, FurnitureWorldPose, TwinRenderIdentity, FurnitureMeasuredBounds } from "@teldra/runtime-babylon";
@@ -614,7 +616,7 @@ export function StudioSelectionWorkspace(
   onMount(() => {
     const compact = () => window.matchMedia("(max-width: 48rem)").matches;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (!compact() || event.key !== "Escape" || event.defaultPrevented) return;
+      if (addOpen() || !compact() || event.key !== "Escape" || event.defaultPrevented) return;
       // Close a navigation surface before the IFC Escape handler can cancel a draft.
       let trigger = '[data-testid="mobile-scene-trigger"]';
       if (mobileViewOpen()) {
@@ -849,26 +851,26 @@ export function StudioSelectionWorkspace(
           <MobileSheetHandle label="Scene" detent={sceneDetent()}
             onDetentChange={next => setMobileDetent("scene", next)} onClose={() => closeMobileSheet("scene")} />
           <h2 id="studio-device-list-title">Scene</h2>
-          <div role="toolbar" aria-label="BIM authoring tools" class="teldra-studio-selection-workspace__bim-tools">
-            <button type="button" aria-pressed={!wallDraftOpen()} onClick={() => setWallDraftOpen(false)}
-              title="Explore IFC-backed building and scene entities">Explore</button>
-            <button type="button" aria-pressed={wallDraftOpen()} aria-expanded={wallDraftOpen()}
+          <ui-toolbar aria-label="BIM authoring tools" class="teldra-studio-selection-workspace__bim-tools">
+            <ui-toolbar-button><button type="button" aria-pressed={!wallDraftOpen()} onClick={() => setWallDraftOpen(false)}
+              title="Explore IFC-backed building and scene entities">Explore</button></ui-toolbar-button>
+            <ui-toolbar-button><button type="button" aria-pressed={wallDraftOpen()} aria-expanded={wallDraftOpen()}
               aria-controls="teldra-wall-draft-panel"
               title="Draw a parametric wall draft. Review IFC centreline before exporting. IFC Apply is not yet available."
-              onClick={() => setWallDraftOpen(value => !value)}>Wall draft (2D)</button>
-            <button type="button" disabled={addBlockedReason() !== undefined} aria-haspopup="dialog"
-              title={addBlockedReason() ?? "Add a catalog object (furniture) to the IFC building"} onClick={openAddDialog}>Add object</button>
-            <button type="button" disabled title="Door placement requires IFC hosted-opening authoring and derived scene reconciliation">Door (planned)</button>
-            <button type="button" disabled title="Window placement requires IFC hosted-opening authoring and derived scene reconciliation">Window (planned)</button>
-            <button type="button" disabled title="Slab authoring requires an IFC geometric representation transaction">Slab (planned)</button>
-          </div>
+              onClick={() => setWallDraftOpen(value => !value)}>Wall draft (2D)</button></ui-toolbar-button>
+            <ui-toolbar-button focusable-when-disabled="false" disabled={addBlockedReason() !== undefined}><button type="button" aria-haspopup="dialog"
+              title={addBlockedReason() ?? "Add a catalog object (furniture) to the IFC building"} onClick={openAddDialog}>Add object</button></ui-toolbar-button>
+            <ui-toolbar-button focusable-when-disabled="false" disabled><button type="button" title="Door placement requires IFC hosted-opening authoring and derived scene reconciliation">Door (planned)</button></ui-toolbar-button>
+            <ui-toolbar-button focusable-when-disabled="false" disabled><button type="button" title="Window placement requires IFC hosted-opening authoring and derived scene reconciliation">Window (planned)</button></ui-toolbar-button>
+            <ui-toolbar-button focusable-when-disabled="false" disabled><button type="button" title="Slab authoring requires an IFC geometric representation transaction">Slab (planned)</button></ui-toolbar-button>
+          </ui-toolbar>
           <Show when={wallDraftOpen()}>
             <div id="teldra-wall-draft-panel" class="teldra-studio-selection-workspace__wall-draft">
               <WallPlanDraft currentRevision={() => props.controller.revision} selectedWallGlobalId={() => selectedBuildingRef()?.kind === "wall" ? selectedBuildingRef()!.ifcGlobalId : null} />
             </div>
           </Show>
           <p class="teldra-studio-selection-workspace__hint">Select an item here or in the scene.</p>
-          <label class="teldra-studio-selection-workspace__search">Search scene<input type="search" placeholder="Name, type, or ID" value={search()} onInput={(event) => setSearch(event.currentTarget.value)} /></label>
+          <label class="teldra-studio-selection-workspace__search">Search scene<ui-input style={{display: "contents"}}><input type="search" placeholder="Name, type, or ID" value={search()} onInput={(event) => setSearch(event.currentTarget.value)} /></ui-input></label>
           <h3>Devices <span class="teldra-studio-selection-workspace__count">{devices().length}</span></h3>
           <ul class="teldra-studio-selection-workspace__device-list" aria-label="Devices">
             <For each={devices()}>

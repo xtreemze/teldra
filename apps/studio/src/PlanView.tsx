@@ -1,3 +1,4 @@
+import "@ui-sdk/web/toolbar";
 import { createComputed, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, untrack } from "solid-js";
 import type { IfcWallChange, IfcWallOperation } from "@teldra/application";
 import {
@@ -319,13 +320,13 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
   return <section class="teldra-plan-view" aria-label="Storey plan editor" onKeyDown={(event) => {
     if ((event.key === "Delete" || event.key === "Backspace") && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) && selectedWall()) { event.preventDefault(); deleteSelected(); }
   }}>
-    <div class="teldra-plan-view__toolbar" role="toolbar" aria-label="Plan editing tools">
-      <button type="button" aria-pressed={tool() === "select"} onClick={() => { cancelGesture(); setTool("select"); }}>Select</button>
-      <button type="button" aria-pressed={tool() === "draw"} onClick={() => { setTool("draw"); setInfo("Click the wall start point."); }}>Draw wall</button>
-      <button type="button" disabled={!selectedWall()} onClick={deleteSelected}>Delete wall</button>
-      <button type="button" disabled={!history().canUndo} onClick={undo}>Undo</button>
-      <button type="button" disabled={!history().canRedo} onClick={redo}>Redo</button>
-      <button type="button" onClick={fit}>Fit</button>
+    <ui-toolbar class="teldra-plan-view__toolbar" aria-label="Plan editing tools">
+      <ui-toolbar-button><button type="button" aria-pressed={tool() === "select"} onClick={() => { cancelGesture(); setTool("select"); }}>Select</button></ui-toolbar-button>
+      <ui-toolbar-button><button type="button" aria-pressed={tool() === "draw"} onClick={() => { setTool("draw"); setInfo("Click the wall start point."); }}>Draw wall</button></ui-toolbar-button>
+      <ui-toolbar-button focusable-when-disabled="false" disabled={!selectedWall()}><button type="button" onClick={deleteSelected}>Delete wall</button></ui-toolbar-button>
+      <ui-toolbar-button focusable-when-disabled="false" disabled={!history().canUndo}><button type="button" onClick={undo}>Undo</button></ui-toolbar-button>
+      <ui-toolbar-button focusable-when-disabled="false" disabled={!history().canRedo}><button type="button" onClick={redo}>Redo</button></ui-toolbar-button>
+      <ui-toolbar-button><button type="button" onClick={fit}>Fit</button></ui-toolbar-button>
       <Show when={storeys().length > 0}>
         <label>Storey
           <select value={storey()?.globalId ?? ""} onChange={(event) => { cancelGesture(); select(null); setStoreyChoice(event.currentTarget.value); }}>
@@ -345,7 +346,7 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
         </select>
       </label>
       <output data-testid="plan-history">{history().undoDepth} undo / {history().redoDepth} redo</output>
-    </div>
+    </ui-toolbar>
     <Show when={tool() === "draw"}>
       <div class="teldra-plan-view__draw-defaults" role="group" aria-label="New wall dimensions">
         <label>New wall thickness (m)<input type="number" step="0.01" min="0.01" value={drawThickness()} onChange={(event) => { const v = Number(event.currentTarget.value); if (v > 0) setDrawThickness(v); }} /></label>

@@ -36,3 +36,11 @@ test("a blocked catalog states the reason and offers no insertable item", async 
   await expect(page.getByRole("button", {name: /^Add Box chair/})).toBeDisabled();
   expect(await axeViolations(page)).toEqual([]);
 });
+
+test("keyboard focus stays inside the open catalog", async ({page}) => {
+  await page.goto(story("catalog"));
+  const first = page.getByRole("button", {name: /^Add Box chair/});
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", {name: "Cancel"})).toBeFocused();
+});

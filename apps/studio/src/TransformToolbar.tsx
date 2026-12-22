@@ -1,3 +1,4 @@
+import "@ui-sdk/web/toolbar";
 import { For, Show } from "solid-js";
 import { StudioIcon } from "./StudioIcon";
 
@@ -55,27 +56,27 @@ export function TransformToolbar(props: TransformToolbarProps) {
   };
   return (
     <div class="teldra-transform-toolbar" data-unavailable={blocked() ? "true" : undefined}>
-      <div role="toolbar" aria-label="Transform tools" aria-describedby={blocked() ? "teldra-transform-unavailable" : undefined}>
+      <ui-toolbar aria-label="Transform tools" aria-describedby={blocked() ? "teldra-transform-unavailable" : undefined}>
         <span class="teldra-transform-toolbar__target">{props.selectionLabel ?? "No selection"}</span>
         <For each={TOOLS}>{tool =>
-          <button type="button" aria-keyshortcuts={tool.key} title={title(tool)} disabled={disabled(tool.mode)}
+          <ui-toolbar-button focusable-when-disabled="false" disabled={disabled(tool.mode)}><button type="button" aria-keyshortcuts={tool.key} title={title(tool)}
             aria-pressed={props.activeMode === tool.mode} onClick={() => props.onSelectMode(tool.mode)}>
             <StudioIcon name={tool.icon} /> {tool.label}
-          </button>}
+          </button></ui-toolbar-button>}
         </For>
         <Show when={props.onDuplicate}>{run =>
-          <button type="button" aria-keyshortcuts="Shift+D" disabled={lifecycleDisabled()}
-            title={lifecycleTitle("Copy this object with a new identity, then move it (Shift+D)")} onClick={() => run()()}>Duplicate</button>}
+          <ui-toolbar-button focusable-when-disabled="false" disabled={lifecycleDisabled()}><button type="button" aria-keyshortcuts="Shift+D"
+            title={lifecycleTitle("Copy this object with a new identity, then move it (Shift+D)")} onClick={() => run()()}>Duplicate</button></ui-toolbar-button>}
         </Show>
         <Show when={props.onDelete}>{run =>
-          <button type="button" aria-keyshortcuts="X Delete" disabled={lifecycleDisabled() || props.deleteBlockedReason !== undefined}
-            title={props.deleteBlockedReason ?? lifecycleTitle("Delete this object from the IFC after confirmation (X or Delete)")} onClick={() => run()()}>Delete</button>}
+          <ui-toolbar-button focusable-when-disabled="false" disabled={lifecycleDisabled() || props.deleteBlockedReason !== undefined}><button type="button" aria-keyshortcuts="X Delete"
+            title={props.deleteBlockedReason ?? lifecycleTitle("Delete this object from the IFC after confirmation (X or Delete)")} onClick={() => run()()}>Delete</button></ui-toolbar-button>}
         </Show>
         <Show when={props.onAdd}>{run =>
-          <button type="button" disabled={props.addBlockedReason !== undefined || props.ready === false} aria-haspopup="dialog"
-            title={props.addBlockedReason ?? "Add a catalog object to the IFC building, then move it"} onClick={() => run()()}>Add object</button>}
+          <ui-toolbar-button focusable-when-disabled="false" disabled={props.addBlockedReason !== undefined || props.ready === false}><button type="button" aria-haspopup="dialog"
+            title={props.addBlockedReason ?? "Add a catalog object to the IFC building, then move it"} onClick={() => run()()}>Add object</button></ui-toolbar-button>}
         </Show>
-      </div>
+      </ui-toolbar>
       <Show when={props.unavailable}>{info =>
         <p id="teldra-transform-unavailable" class="teldra-transform-toolbar__reason" role="status" data-testid="transform-unavailable-reason">
           {info().reason} <strong>Workaround:</strong> {info().workaround}

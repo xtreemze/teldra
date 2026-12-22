@@ -1,7 +1,7 @@
 // @ts-nocheck
 // Opt-in performance profile. Skipped unless TELDRA_PERF_IFC points at a building.ifc (e.g. extracted from
 // examples/21d-sweethome3d/21D-demo.teldra); TELDRA_PERF_RUNS sets samples per row (default 10):
-//   TELDRA_PERF_IFC=/path/building.ifc pnpm --filter @teldra/ifc-edit exec vitest run test/profile-21d.perf.test.ts --silent=false
+//   TELDRA_PERF_IFC=/path/building.ifc pnpm --filter @teldra/ifc-edit exec vp test run test/profile-21d.perf.test.ts --silent=false
 import { readFileSync } from "node:fs";
 import { describe, it } from "vite-plus/test";
 import { IfcAPI, IFCFURNITURE, IFCWALL, IFCWALLSTANDARDCASE } from "web-ifc";
