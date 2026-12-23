@@ -48,6 +48,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
   const [opening, setOpening] = createSignal(false);
   const [error, setError] = createSignal("");
   const [siteOpen, setSiteOpen] = createSignal(false);
+  const [authoring, setAuthoring] = createSignal(false);
   const [siteVersion, setSiteVersion] = createSignal(0);
   const [agentReadEnabled, setAgentReadEnabled] = createSignal(false);
   const [agentReadError, setAgentReadError] = createSignal("");
@@ -112,6 +113,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
         await next.close();
         return;
       }
+      setAuthoring(false); setSiteOpen(false);
       setProject(next);
       if (current !== null) await current.close();
     } catch (cause) {
@@ -185,7 +187,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
         <Show when={project()?.importDiagnostics} keyed>
           {(events) => <ImportDiagnostics events={events} />}
         </Show>
-        <Show when={project() !== null}>
+        <Show when={project() !== null && authoring()}>
           <button type="button" class="teldra-browser-studio__site" aria-haspopup="dialog" aria-label="Site" title="Place the building on the map"
             onClick={() => setSiteOpen(true)}>
             <StudioIcon name="site" /><span>Site</span>
@@ -267,6 +269,8 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
                 <Show
                   when={ready().scene}
                   fallback={
+                    <>
+                    <div class="teldra-browser-studio__fallback-mode"><button type="button" aria-label="Edit mode" aria-pressed={authoring()} onClick={() => setAuthoring(value => !value)}>{authoring() ? "Editing" : "Edit"}</button></div>
                     <Show
                       when={firstDevice()}
                       fallback={<p>This project has no editable smart-home devices.</p>}
@@ -275,9 +279,11 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
                         <ProjectDeviceEditor
                           controller={ready().controller}
                           deviceId={device().id}
+                          readOnly={!authoring()}
                         />
                       )}
                     </Show>
+                    </>
                   }
                 >
                   {(scene) => (
@@ -285,6 +291,8 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
                       controller={ready().controller}
                       saveMode={ready().saveMode}
                       externalVersion={siteVersion}
+                      authoringMode={authoring()}
+                      onEditModeChange={setAuthoring}
                       {...(ready().rebakeSavedSceneCopy ? {onExportRebakedScene: exportRebakedCopy} : {})}
                       manifest={scene().manifest}
                       glbUrl={scene().glbUrl}

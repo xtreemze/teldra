@@ -509,3 +509,24 @@
 .teldra-studio-selection-workspace__categories strong { color: #e7edf4; }
 .teldra-studio-selection-workspace__readonly { margin: .4rem 0; padding: .4rem .55rem; border: 1px solid #8a5a4f; border-radius: .4rem; color: #ffd2c9; font-size: .78rem; }
 .teldra-studio-selection-workspace__mobile-reason { flex-basis: 100%; margin: .2rem 0 0; font-size: .75rem; color: #ffd2c9; }
+
+/* Authoring is an explicit, reversible interaction mode, not a document permission. */
+.teldra-studio-selection-workspace button.teldra-studio-selection-workspace__mode-toggle[aria-pressed="true"] {
+  border-color: #79d8cb;
+  background: #24413f;
+  color: #e6fff6;
+}
+@media (max-width: 48rem) {
+  .teldra-studio-selection-workspace__mobile-header output {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .teldra-studio-selection-workspace__mobile-save-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

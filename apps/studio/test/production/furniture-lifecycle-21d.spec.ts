@@ -14,6 +14,7 @@ test("21D: duplicate, move, delete, undo/redo, save and reopen real furniture wi
  await phase("open",async()=>{
   await page.goto("./?e2e=1");
   await expect(page.getByTestId("viewport-status")).toHaveText("ready",{timeout:150000});
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
  });
  const objects=page.getByRole("list",{name:"Building objects",exact:true});
  const furniture=objects.getByRole("button",{name:/ furniture$/});
@@ -88,6 +89,7 @@ test("21D: duplicate, move, delete, undo/redo, save and reopen real furniture wi
  await phase("reload",async()=>{
   await page.reload();
   await expect(page.getByTestId("viewport-status")).toHaveText("ready",{timeout:150000});
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
  });
  await phase("reopen-read",async()=>{
   const picker=page.waitForEvent("filechooser");await page.getByRole("button",{name:"Open another",exact:true}).click();
@@ -96,6 +98,7 @@ test("21D: duplicate, move, delete, undo/redo, save and reopen real furniture wi
  });
  await phase("reopen-ready",async()=>{
   await expect(page.getByTestId("viewport-status")).toHaveText("ready",{timeout:240000});
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await expect(objects.getByRole("button")).toHaveCount(originalCount+1);
   await expect(copy).toBeVisible();
  });
@@ -114,6 +117,7 @@ test("21D: incremental scene regeneration timing (cold and warm, >=10 runs each 
  test.setTimeout(600000);
  await page.goto("./?e2e=1");
  await expect(page.getByTestId("viewport-status")).toHaveText("ready",{timeout:150000});
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
  const objects=page.getByRole("list",{name:"Building objects",exact:true});
  await objects.getByRole("button",{name:/ furniture$/}).first().click();
  const targetId=(await page.getByTestId("workspace-selected-canonical-id").textContent())!.trim();

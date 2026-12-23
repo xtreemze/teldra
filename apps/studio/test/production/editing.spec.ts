@@ -5,6 +5,7 @@ test("Pages demo edits IFC furniture, saves atomically, and reopens with the sam
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto("./?demo=sample");await page.getByRole("button",{name:"Try demo",exact:true}).click();
  await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
  const chair=()=>page.getByRole("list",{name:"Building objects",exact:true}).getByRole("button",{name:/^Chair/});
  await chair().click();
  const tools=page.getByRole("toolbar",{name:"Transform tools",exact:true});
@@ -29,6 +30,7 @@ test("Pages demo edits IFC furniture, saves atomically, and reopens with the sam
  await page.addInitScript(()=>Object.defineProperty(window,"showOpenFilePicker",{value:undefined,configurable:true}));
  await page.reload();const picker=page.waitForEvent("filechooser");await page.getByRole("button",{name:"Open .teldra",exact:true}).click();
  await(await picker).setFiles(path);await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
  await chair().click();await page.getByRole("toolbar",{name:"Transform tools",exact:true}).getByRole("button",{name:"Move",exact:true}).click();
  await expect(x).toHaveValue("1.75");expect(Number(await page.getByLabel("Rotation (degrees)",{exact:true}).inputValue())).toBeCloseTo(45);
  await page.keyboard.press("Escape");await expect(page.getByRole("toolbar",{name:"Transform tools",exact:true}).getByRole("button",{name:"Move",exact:true})).toHaveAttribute("aria-pressed","false");
@@ -39,6 +41,7 @@ test("Pages demo edits IFC furniture, saves atomically, and reopens with the sam
 test("Transform toolbar explains unsupported selections with a workaround and never offers inert tools",async({page})=>{
  await page.goto("./?demo=sample");await page.getByRole("button",{name:"Try demo",exact:true}).click();
  await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
  const tools=page.getByRole("toolbar",{name:"Transform tools",exact:true});
  await page.getByRole("list",{name:"Building objects",exact:true}).getByRole("button",{name:/wall/i}).first().click();
  await expect(tools).toBeVisible();
@@ -54,6 +57,7 @@ test("Pages routes and compact onboarding remain usable without direct file acce
  await page.addInitScript(()=>Object.defineProperty(window,"showOpenFilePicker",{value:undefined,configurable:true}));
  await page.goto("./?demo=sample");await expect(page.getByRole("button",{name:"Open .teldra",exact:true})).toBeEnabled();
  await page.getByRole("button",{name:"Try demo",exact:true}).click();await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+
  await expect(page.getByText("Save downloads a copy",{exact:true})).toBeHidden();
  await page.getByRole("button",{name:"Project",exact:true}).click();
  await expect(page.getByRole("group",{name:"Mobile project menu"}).getByText("Saving downloads a project copy; it does not overwrite the opened file.",{exact:true})).toBeVisible();
@@ -66,6 +70,7 @@ test("Blender G/R modal keys create canonical IFC edits; S cannot apply a mesh-o
  await page.goto("./?demo=sample");
  await page.getByRole("button",{name:"Try demo",exact:true}).click();
  await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
  await page.getByRole("list",{name:"Building objects",exact:true}).getByRole("button",{name:/^Chair/}).click();
  const canvas=page.getByTestId("twin-canvas");
  await canvas.focus();
@@ -101,6 +106,7 @@ test("CAD wall draft previews dimensions and exports an intent without mutating 
   await page.goto("./?demo=sample");
   await page.getByRole("button", {name:"Try demo",exact:true}).click();
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await page.getByRole("button",{name:"Wall draft (2D)"}).click();
   const panel = page.getByRole("region",{name:"Wall plan draft"});
   await expect(panel).toBeVisible();
@@ -120,6 +126,7 @@ test("human review accepts a proposal into an isolated draft without IFC mutatio
   await page.goto("./?demo=sample");
   await page.getByRole("button", {name:"Try demo",exact:true}).click();
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await page.getByRole("button", {name:"Wall draft (2D)"}).click();
   const panel = page.getByRole("region", {name:"Wall plan draft"});
   const review = panel.getByText("Review imported or agent-proposed wall draft");
@@ -149,6 +156,7 @@ test("wall proposal approval rejects stale preview after canonical history advan
   await page.goto("./?demo=sample");
   await page.getByRole("button", {name:"Try demo",exact:true}).click();
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await page.getByRole("list", {name:"Building objects",exact:true})
     .getByRole("button", {name:/^Chair/}).click();
   await page.getByRole("toolbar",{name:"Transform tools",exact:true})
@@ -184,6 +192,7 @@ test("Bonsai-style wall reference faces preserve canonical IFC geometry on mode 
   await page.goto("./?demo=sample");
   await page.getByRole("button",{name:"Try demo",exact:true}).click();
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await page.getByRole("button",{name:"Wall draft (2D)"}).click();
   const panel = page.getByRole("region",{name:"Wall plan draft"});
   const baselines = panel.getByRole("group",{name:"Wall reference baseline"});
@@ -205,6 +214,7 @@ test("BIM authoring tool palette isolates wall drafting and disables unsupported
   await page.goto("./?demo=sample");
   await page.getByRole("button",{name:"Try demo",exact:true}).click();
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   const tools = page.getByRole("toolbar",{name:"BIM authoring tools"});
   await expect(tools.getByRole("button",{name:"Explore"})).toHaveAttribute("aria-pressed","true");
   for (const name of ["Door (planned)","Window (planned)","Slab (planned)"]) {
@@ -222,6 +232,7 @@ test("selected IFC wall exports an explicit EditWall handoff without changing th
   await page.goto("./?demo=sample");
   await page.getByRole("button",{name:"Try demo",exact:true}).click();
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   const wall = page.getByRole("list",{name:"Building objects",exact:true})
     .getByRole("button",{name:/wall/i}).first();
   await wall.click();
@@ -245,6 +256,7 @@ test("BIM wall endpoint gizmos drag and keyboard-nudge a local draft without edi
   await page.goto("./?demo=sample");
   await page.getByRole("button",{name:"Try demo",exact:true}).click();
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await page.getByRole("button",{name:"Wall draft (2D)"}).click();
   const panel = page.getByRole("region",{name:"Wall plan draft"});
   await panel.getByLabel("Angle constraint").selectOption("0");
@@ -279,6 +291,7 @@ test("BIM wall centreline translates the whole draft with mouse, keyboard and Es
   await page.goto("./?demo=sample");
   await page.getByRole("button",{name:"Try demo",exact:true}).click();
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await page.getByRole("button",{name:"Wall draft (2D)"}).click();
   const panel = page.getByRole("region",{name:"Wall plan draft"});
   await panel.getByLabel("Angle constraint").selectOption("0");
@@ -327,6 +340,7 @@ test("translating an angle-constrained wall preserves the visible direction and 
   await page.goto("./?demo=sample");
   await page.getByRole("button",{name:"Try demo",exact:true}).click();
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await page.getByRole("button",{name:"Wall draft (2D)"}).click();
   const panel = page.getByRole("region",{name:"Wall plan draft"});
   await panel.getByLabel("Angle constraint").selectOption("90");
@@ -362,6 +376,7 @@ test("furniture lifecycle: select, duplicate, move, apply, delete, undo, redo, s
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto("./?demo=sample");await page.getByRole("button",{name:"Try demo",exact:true}).click();
  await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
  const objects=page.getByRole("list",{name:"Building objects",exact:true});
  const chair=objects.getByRole("button",{name:/^Chair furniture$/});
  const copy=objects.getByRole("button",{name:/^Chair \(copy\) furniture$/});
@@ -408,6 +423,7 @@ test("furniture lifecycle: select, duplicate, move, apply, delete, undo, redo, s
  await page.addInitScript(()=>Object.defineProperty(window,"showOpenFilePicker",{value:undefined,configurable:true}));
  await page.reload();const picker=page.waitForEvent("filechooser");await page.getByRole("button",{name:"Open .teldra",exact:true}).click();
  await(await picker).setFiles(path);await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
  await expect(chair).toBeVisible();
  await expect(copy).toBeVisible();
  await copy.click();
@@ -423,6 +439,7 @@ test("furniture lifecycle: select, duplicate, move, apply, delete, undo, redo, s
  const path2=testInfo.outputPath("lifecycle2.teldra");await (await second).saveAs(path2);
  await page.reload();const picker2=page.waitForEvent("filechooser");await page.getByRole("button",{name:"Open .teldra",exact:true}).click();
  await(await picker2).setFiles(path2);await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
  await expect(chair).toHaveCount(0);
  await expect(copy).toBeVisible();
  expect(errors).toEqual([]);
@@ -431,6 +448,7 @@ test("furniture lifecycle: select, duplicate, move, apply, delete, undo, redo, s
 test("a device-bound fixture cannot be deleted by keyboard either: the veto is explained and nothing changes", async ({page}) => {
  await page.goto("./?demo=sample");await page.getByRole("button",{name:"Try demo",exact:true}).click();
  await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
  const objects=page.getByRole("list",{name:"Building objects",exact:true});
  await objects.getByRole("button",{name:/lamp/i}).first().click();
  await page.getByTestId("twin-canvas").focus();
@@ -447,6 +465,7 @@ test("scene regeneration on the sample: the render set follows IFC without inven
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto("./?demo=sample&e2e=1");await page.getByRole("button",{name:"Try demo",exact:true}).click();
  await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
  const objects=page.getByRole("list",{name:"Building objects",exact:true});
  const chair=objects.getByRole("button",{name:/^Chair furniture$/});
  const copy=objects.getByRole("button",{name:/^Chair \(copy\) furniture$/});
@@ -486,6 +505,7 @@ test("scene regeneration on the sample: the render set follows IFC without inven
  await page.addInitScript(()=>Object.defineProperty(window,"showOpenFilePicker",{value:undefined,configurable:true}));
  await page.reload();const picker=page.waitForEvent("filechooser");await page.getByRole("button",{name:"Open .teldra",exact:true}).click();
  await(await picker).setFiles(path);await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
  await expect(copy).toBeVisible();
  await expect(page.getByTestId("scene-stale")).toHaveCount(0);
  expect((await probe(chairId)).point).not.toBeNull();

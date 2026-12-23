@@ -16,6 +16,7 @@ test("touch: select, drag the 3D gizmo with a finger, apply, undo",async({page})
   addEventListener("pointerdown",e=>(window as any).__pointerTypes.push(e.pointerType),true);});
  await page.goto("./?demo=sample&e2e=1");await page.getByRole("button",{name:"Try demo",exact:true}).click();
  await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
  await page.getByRole("list",{name:"Building objects",exact:true}).getByRole("button",{name:/^Chair furniture$/}).click();
  const tools=page.getByRole("toolbar",{name:"Transform tools",exact:true});
  await tools.getByRole("button",{name:"Move",exact:true}).click();

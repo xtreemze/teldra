@@ -7,6 +7,7 @@ export interface ProjectDeviceEditorProps {
   readonly controller: StudioProjectController;
   readonly deviceId: string;
   readonly hideProjectActions?: boolean;
+  readonly readOnly?: boolean;
   readonly externalVersion?: number;
   readonly onChange?: () => void;
 }
@@ -36,7 +37,7 @@ export function ProjectDeviceEditor(props: ProjectDeviceEditorProps) {
   };
 
   const device = () => {
-    version();
+    version(); props.externalVersion;
     return props.controller.twin.devices.find(
       (candidate) => candidate.id === props.deviceId,
     );
@@ -57,11 +58,13 @@ export function ProjectDeviceEditor(props: ProjectDeviceEditorProps) {
   };
   createEffect(() => {
     props.externalVersion;
-    if (nameInput) syncInput();
+    version();
+    if (nameInput && !props.readOnly) syncInput();
   });
 
   const applyRename = (event: SubmitEvent) => {
     event.preventDefault();
+    if (props.readOnly) return;
     setMessage("");
 
     const nextName = nameInput.value;
@@ -90,7 +93,7 @@ export function ProjectDeviceEditor(props: ProjectDeviceEditorProps) {
   };
 
   const undo = () => {
-    if (props.controller.undo()) {
+    if (!props.readOnly && props.controller.undo()) {
       refresh();
       syncInput();
       setMessage("");
@@ -98,7 +101,7 @@ export function ProjectDeviceEditor(props: ProjectDeviceEditorProps) {
   };
 
   const redo = () => {
-    if (props.controller.redo()) {
+    if (!props.readOnly && props.controller.redo()) {
       refresh();
       syncInput();
       setMessage("");
@@ -140,7 +143,7 @@ export function ProjectDeviceEditor(props: ProjectDeviceEditorProps) {
         </output></Show>
       </header>
 
-      <form class="teldra-project-device-editor__form" onSubmit={applyRename}>
+      <Show when={!props.readOnly}><form class="teldra-project-device-editor__form" onSubmit={applyRename}>
         <label for="device-name">Device name</label>
         <div class="teldra-project-device-editor__field-row">
           <ui-input style={{display: "contents"}}>
@@ -154,9 +157,9 @@ export function ProjectDeviceEditor(props: ProjectDeviceEditorProps) {
           </ui-input>
           <button type="submit">Apply name</button>
         </div>
-      </form>
+      </form></Show>
 
-      <Show when={!props.hideProjectActions}><div class="teldra-project-device-editor__actions" aria-label="Edit history and save">
+      <Show when={!props.hideProjectActions && !props.readOnly}><div class="teldra-project-device-editor__actions" aria-label="Edit history and save">
         <button
           type="button"
           onClick={undo}

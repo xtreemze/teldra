@@ -47,6 +47,7 @@ test("opens a portable scene in Babylon, shares canonical selection, edits, and 
   await page.getByRole("button", {name: "Reset view", exact: true}).click();
   await expect(page.getByTestId("project-dirty-state")).toHaveText(cleanState ?? "");
 
+  await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   const name = page.getByLabel("Device name");
   await name.fill("Reading lamp");
   await page.getByRole("button", { name: "Apply name" }).click();
@@ -96,6 +97,7 @@ test("Site panel opens from the Studio, accepts manual placement without any net
   await page.getByRole("button", { name: "Open .teldra" }).click();
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
 
+  await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await page.getByRole("button", { name: "Site", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Site placement" });
   await expect(dialog.getByText("Not placed")).toBeVisible();

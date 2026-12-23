@@ -56,6 +56,7 @@ test("shares canonical selection between viewport and device inspector without d
   await expect(page.getByTestId("live-value-power")).toHaveText("on");
   await expect(page.getByTestId("project-dirty-state")).toHaveText("Saved");
 
+  await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   const input = page.getByRole("textbox", { name: "Device name" });
   await input.fill("Reading lamp");
   await page.getByRole("button", { name: "Apply name" }).click();
@@ -148,6 +149,7 @@ test("three-finger gestures use canonical project history and keep numeric editi
   await page.setViewportSize({width: 390, height: 844});
   await page.goto("/iframe.html?id=studio-selectionworkspace--golden-home&viewMode=story");
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+  await page.getByRole("button", {name: "Edit mode", exact: true}).click();
 
   await page.getByRole("button", {name: "Scene", exact: true}).click();
   await page.getByRole("list", {name: "Devices", exact: true})
@@ -176,6 +178,12 @@ test("three-finger gestures use canonical project history and keep numeric editi
   await swipe(1);
   await expect(page.getByTestId("canonical-device-name")).toHaveText("Gesture history test");
   await expect(page.getByTestId("transform-shortcut-status")).toContainText("Redid");
+  // A viewer may inspect the applied edit, but the history gesture cannot mutate it.
+  const mode = page.getByRole("button", {name: "Edit mode", exact: true});
+  await mode.click();
+  await swipe(-1);
+  await expect(page.getByTestId("canonical-device-name")).toHaveText("Gesture history test");
+  await mode.click();
 
   await page.getByRole("button", {name: "Project", exact: true}).click();
   await page.getByRole("button", {name: "Touch gesture guide"}).click();
@@ -186,6 +194,7 @@ test("three-finger gestures use canonical project history and keep numeric editi
 test("browser scene rebake is opt-in, blocks dirty IFC edits and reports exported copy", async ({page}) => {
   await page.goto("/iframe.html?id=studio-selectionworkspace--rebuild-copy&viewMode=story");
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+  await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   const button=page.getByRole("group",{name:"Project actions"})
     .getByRole("button",{name:"Rebuild 3D copy"});
   await expect(button).toBeEnabled();
@@ -208,6 +217,7 @@ test("mobile project actions expose a protected rebake-copy operation", async ({
   await page.setViewportSize({width:390,height:844});
   await page.goto("/iframe.html?id=studio-selectionworkspace--rebuild-copy&viewMode=story");
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+  await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await page.getByRole("button",{name:"Project",exact:true}).click();
   const mobile=page.getByRole("group",{name:"Mobile project menu"})
     .getByRole("button",{name:"Rebuild 3D copy"});
@@ -219,6 +229,7 @@ test("mobile project actions expose a protected rebake-copy operation", async ({
 test("read-only architectural selection explains unsupported wall editing rather than exposing inert gizmos", async ({page}) => {
   await page.goto("/iframe.html?id=studio-selectionworkspace--golden-home&viewMode=story");
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+  await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   const x = Number(await page.getByTestId("workspace-projected-x").textContent());
   const y = Number(await page.getByTestId("workspace-projected-y").textContent());
   await page.mouse.click(x, y);
@@ -234,6 +245,7 @@ test("read-only architectural selection explains unsupported wall editing rather
 test("a project without an editable IFC scene says it is read-only and blocks Add object with a reason", async ({page}) => {
   await page.goto("/iframe.html?id=studio-selectionworkspace--golden-home&viewMode=story");
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+  await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await expect(page.getByTestId("read-only-project")).toContainText("Read-only project");
   await expect(page.getByTestId("object-categories")).toContainText("read-only");
   const tools = page.getByRole("toolbar", {name: "Transform tools"});
