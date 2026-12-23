@@ -549,8 +549,16 @@ export function StudioSelectionWorkspace(
     if (event.defaultPrevented || event.isComposing || !workspaceRoot) return;
     const canvas = workspaceRoot.querySelector<HTMLCanvasElement>(".teldra-twin-viewport__canvas");
     // Do not intercept form typing, global browser shortcuts or keys from other viewports.
-    if (event.target !== canvas || !authoring()) return;
+    if (event.target !== canvas) return;
     const key = event.key.toLowerCase();
+    if (!authoring()) {
+      // Saving already-applied changes is allowed in View; history is not.
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && key === "s" && !event.repeat) {
+        event.preventDefault(); event.stopPropagation();
+        if (dirty() && !saving()) void save();
+      }
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && !event.altKey &&
         (key === "s" || key === "z") && !event.repeat) {
       event.preventDefault(); event.stopPropagation();

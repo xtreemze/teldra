@@ -159,8 +159,8 @@ export function ProjectDeviceEditor(props: ProjectDeviceEditorProps) {
         </div>
       </form></Show>
 
-      <Show when={!props.hideProjectActions && !props.readOnly}><div class="teldra-project-device-editor__actions" aria-label="Edit history and save">
-        <button
+      <Show when={!props.hideProjectActions && (!props.readOnly || dirty())}><div class="teldra-project-device-editor__actions" aria-label={props.readOnly ? "Save project changes" : "Edit history and save"}>
+        <Show when={!props.readOnly}><button
           type="button"
           onClick={undo}
           disabled={!history().canUndo}
@@ -173,7 +173,7 @@ export function ProjectDeviceEditor(props: ProjectDeviceEditorProps) {
           disabled={!history().canRedo}
         >
           Redo
-        </button>
+        </button></Show>
         <button
           type="button"
           onClick={() => void save()}

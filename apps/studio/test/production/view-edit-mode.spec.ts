@@ -46,7 +46,8 @@ test("Studio opens in View; editing is deliberate and preserves selection, canva
   await page.keyboard.press("Delete");
   await expect(page.getByTestId("scene-sync")).toHaveAttribute("data-model-revision", changedRevision!);
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Save project", exact: true }).click();
+  await canvas.focus();
+  await page.keyboard.press("ControlOrMeta+s");
   await download;
   await page.reload();
   await page.getByRole("button", { name: "Try demo", exact: true }).click();
