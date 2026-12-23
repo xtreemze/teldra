@@ -181,3 +181,11 @@ export const UnsupportedBrowser: Story = {
     fileAccessSupported: false,
   },
 };
+
+export const DeviceOnly: Story = {
+  render: () => <BrowserProjectStudio fileAccessSupported openProject={async () => {
+    const project = await createStoryProject();
+    const { scene: _scene, ...deviceOnly } = project;
+    return deviceOnly;
+  }} />,
+};

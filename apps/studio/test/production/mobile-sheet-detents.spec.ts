@@ -33,6 +33,7 @@ test("mobile sheets support keyboard and touch detents without losing IFC edit s
   await page.getByRole("button",{name:"Close Inspector sheet"}).click();
   await expect(inspector).toBeHidden();
 
+  await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await page.getByRole("button",{name:"Move",exact:true}).click();
   await expect(page.getByRole("group",{name:"Touch editing mode"})).toBeVisible();
   await page.getByRole("button",{name:"Project",exact:true}).click();

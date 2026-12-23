@@ -21,6 +21,7 @@ test("mobile Studio keeps the viewport primary and exposes contextual IFC editin
   await expect(page.getByRole("group", {name: "Mobile selection actions"})).toBeVisible();
   await expect(chair).toBeHidden();
 
+  await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await page.getByRole("button", {name: "More object actions", exact: true}).click();
   const actions = page.getByRole("group", {name: "Selected object actions"});
   await expect(actions).toBeVisible();
@@ -100,6 +101,7 @@ for (const width of [320, 390]) {
     await expect(view).toBeFocused();
     await expect(view).toHaveAttribute("aria-expanded", "false");
 
+    await page.getByRole("button", {name: "Edit mode", exact: true}).click();
     await scene.click();
     await page.getByRole("list", {name: "Building objects", exact: true})
       .getByRole("button", {name: /^Chair/}).click();

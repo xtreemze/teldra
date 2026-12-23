@@ -41,6 +41,9 @@ export interface StudioSelectionWorkspaceProps {
   readonly physicalControl?: StudioPhysicalControlController;
   /** Bump to make the workspace re-read controller state changed elsewhere. */
   readonly externalVersion?: () => number;
+  /** Local authoring intent, never a project permission or canonical property. */
+  readonly authoringMode?: boolean;
+  readonly onEditModeChange?: (editing: boolean) => void;
 }
 
 /** Decided once at load: later navigation inside the app may drop the query string. */
@@ -51,6 +54,8 @@ export function StudioSelectionWorkspace(
   props: StudioSelectionWorkspaceProps,
 ) {
   const [selectionVersion, setSelectionVersion] = createSignal(0);
+  const [localAuthoring, setLocalAuthoring] = createSignal(false);
+  const authoring = () => props.authoringMode ?? localAuthoring();
   const [sceneOpen, setSceneOpen] = createSignal(typeof window === "undefined" || !window.matchMedia("(max-width: 48rem)").matches);
   const [inspectorOpen, setInspectorOpen] = createSignal(
     Boolean(props.controller.selectedCanonicalId) &&
@@ -179,6 +184,7 @@ export function StudioSelectionWorkspace(
   const history = () => { selectionVersion(); return props.controller.history; };
   const dirty = () => { selectionVersion(); return props.controller.dirty; };
   const changeHistory = (direction: "undo" | "redo") => {
+    if (!authoring()) return;
     stopFurnitureEdit();
     props.controller[direction]();
     refreshSelection();
@@ -223,6 +229,22 @@ export function StudioSelectionWorkspace(
     setMeasuredGeometry(undefined); setMeasuredGeometryError("");
     projectPlacements();
   };
+  const modeLocked = () => editingFurniture() || lifecycleBusy() || saving() || rebaking() || wallDraftOpen() || addOpen() || Boolean(deleteConfirm());
+  const toggleAuthoring = () => {
+    if (modeLocked()) return;
+    const next = !authoring();
+    if (!next) {
+      stopFurnitureEdit(); setEditRequest(0); setTransformMessage("");
+      setMobileContextOpen(false); setMobileProjectOpen(false);
+    }
+    if (props.onEditModeChange) props.onEditModeChange(next);
+    else setLocalAuthoring(next);
+    tactile("menu");
+  };
+  const modeButton = () => <button type="button" class="teldra-studio-selection-workspace__mode-toggle"
+    aria-label="Edit mode" aria-pressed={authoring()} disabled={modeLocked()}
+    title={modeLocked() ? "Finish or cancel the current operation before switching modes" : authoring() ? "Return to viewing without changing the model" : "Enable CAD editing tools"}
+    onClick={toggleAuthoring}><StudioIcon name={authoring() ? "check" : "select"} /> {authoring() ? "Editing" : "Edit"}</button>;
   const previewNumericTransform = (modal: TransformModal | null) => {
     if (!modal || !editSession) return;
     try {
@@ -283,6 +305,7 @@ export function StudioSelectionWorkspace(
   };
   const furnitureEditingChanged = (editing: boolean) => {
     if (!editing) { stopFurnitureEdit(); setEditRequest(0); return; }
+    if (!authoring()) return;
     const id = selectedCanonicalId();
     if (!id || !viewport()) { setActionError("The 3D viewport is not ready for furniture editing."); return; }
     try {
@@ -319,7 +342,7 @@ export function StudioSelectionWorkspace(
     } catch (error) { setActionError(error instanceof Error ? error.message : String(error)); }
   };
   const startMobileFurnitureEdit = (mode: "translate" | "rotate" | "scale") => {
-    if (!["furniture", "fixture", "other", "distribution-element"].includes(selectedBuildingRef()?.kind ?? "") || !viewport()) return;
+    if (!authoring() || !["furniture", "fixture", "other", "distribution-element"].includes(selectedBuildingRef()?.kind ?? "") || !viewport()) return;
     // Scale eligibility cannot be known before asynchronous IFC preparation.
     // IfcFurnitureEdit rejects unsupported Scale with an explicit error before opening a session.
     setTransformMessage("");
@@ -377,6 +400,7 @@ export function StudioSelectionWorkspace(
       tactile("select");
       return;
     }
+    if (!authoring()) return;
     if (editingFurniture() || transformModal() || saving()) {
       setTransformMessage("Apply or cancel the active edit before using gesture history.");
       tactile("error");
@@ -443,7 +467,7 @@ export function StudioSelectionWorkspace(
   // Load the IFC session for the selected furniture so hosted-opening vetoes show before any click.
   const lifecycleTargetId = createMemo(() => lifecycleTarget()?.id ?? null); // id-keyed: refreshing the selection must not re-trigger
   createEffect(() => {
-    if (!lifecycleTargetId()) return;
+    if (!authoring() || !lifecycleTargetId()) return;
     void props.controller.prepareRemovalCheck().then(refreshSelection).catch(() => { /* removal itself reports the failure */ });
   });
   const deleteBlockedReason = () => {
@@ -455,6 +479,7 @@ export function StudioSelectionWorkspace(
     : lifecycleBusy() ? "Working on the IFC change…" : undefined;
   const addBlockedReason = () => props.controller.editableScene ? addBlocked() : "This project is read-only: it has no editable IFC scene.";
   const openAddDialog = () => {
+    if (!authoring()) return;
     if (addBlockedReason() && !addOpen()) { setTransformMessage(addBlockedReason()!); return; }
     if (editingFurniture()) { setTransformMessage("Apply or cancel the active transform before adding an object."); return; }
     setMobileContextOpen(false); setMobileProjectOpen(false); setMobileViewOpen(false);
@@ -465,7 +490,7 @@ export function StudioSelectionWorkspace(
     }).catch(error => setAddBlocked(error instanceof Error ? error.message : String(error)));
   };
   const addCatalogItem = async (item: FurnitureCatalogItem) => {
-    if (lifecycleBusy() || editingFurniture() || saving()) return;
+    if (!authoring() || lifecycleBusy() || editingFurniture() || saving()) return;
     if (!viewport()) { setTransformMessage("The 3D viewport must finish loading before editing."); return; }
     setLifecycleBusy(true);
     try {
@@ -483,7 +508,7 @@ export function StudioSelectionWorkspace(
   };
   const duplicateSelected = async () => {
     const ref = lifecycleTarget();
-    if (!ref || lifecycleBusy() || editingFurniture() || saving()) return;
+    if (!authoring() || !ref || lifecycleBusy() || editingFurniture() || saving()) return;
     if (!viewport()) { setTransformMessage("The 3D viewport must finish loading before editing."); return; }
     setLifecycleBusy(true); setDeleteConfirm(null);
     try {
@@ -499,7 +524,7 @@ export function StudioSelectionWorkspace(
   };
   const requestDelete = () => {
     const ref = lifecycleTarget();
-    if (!ref || editingFurniture()) return;
+    if (!authoring() || !ref || editingFurniture()) return;
     setMobileContextOpen(false);
     const blocked = deleteBlockedReason();
     if (blocked) { setTransformMessage(blocked); return; }
@@ -507,7 +532,7 @@ export function StudioSelectionWorkspace(
   };
   const confirmDelete = async () => {
     const pending = deleteConfirm();
-    if (!pending || lifecycleBusy()) return;
+    if (!authoring() || !pending || lifecycleBusy()) return;
     setLifecycleBusy(true);
     try {
       await props.controller.removeFurniture(pending.id);
@@ -526,6 +551,14 @@ export function StudioSelectionWorkspace(
     // Do not intercept form typing, global browser shortcuts or keys from other viewports.
     if (event.target !== canvas) return;
     const key = event.key.toLowerCase();
+    if (!authoring()) {
+      // Saving already-applied changes is allowed in View; history is not.
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && key === "s" && !event.repeat) {
+        event.preventDefault(); event.stopPropagation();
+        if (dirty() && !saving()) void save();
+      }
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && !event.altKey &&
         (key === "s" || key === "z") && !event.repeat) {
       event.preventDefault(); event.stopPropagation();
@@ -660,7 +693,7 @@ export function StudioSelectionWorkspace(
   onCleanup(stopFurnitureEdit);
 
   return (
-    <div ref={workspaceRoot} class="teldra-studio-selection-workspace">
+    <div ref={workspaceRoot} class="teldra-studio-selection-workspace" data-workspace-mode={authoring() ? "edit" : "view"}>
       <div class="teldra-studio-selection-workspace__mobile-header" role="group" aria-label="Mobile Studio navigation">
         <button type="button" data-testid="mobile-scene-trigger" aria-expanded={sceneOpen()} aria-controls="teldra-scene-panel"
           disabled={editingFurniture()} title={editingFurniture() ? "Apply or cancel the active transform first" : "Browse the scene"}
@@ -669,6 +702,7 @@ export function StudioSelectionWorkspace(
           <span class="teldra-studio-selection-workspace__save-dot" data-state={dirty() ? "dirty" : "saved"} aria-hidden="true" />
           <span class="teldra-studio-selection-workspace__mobile-save-label">{dirty() ? "Unsaved" : "Saved"}</span>
         </output>
+        <Show when={!editingFurniture()}>{modeButton()}</Show>
         <Show when={editingFurniture()}><button type="button" aria-expanded={inspectorOpen()} aria-controls="teldra-object-panel"
           onClick={() => {setInspectorOpen(!inspectorOpen()); setMobileViewOpen(false); setMobileProjectOpen(false);}}>{inspectorOpen() ? "Gestures" : "Numbers"}</button></Show>
         <button type="button" data-testid="mobile-view-trigger" aria-expanded={mobileViewOpen()} aria-controls="teldra-mobile-view-settings"
@@ -685,10 +719,12 @@ export function StudioSelectionWorkspace(
       <Show when={mobileProjectOpen()}>
         <div id="teldra-mobile-project-menu" class="teldra-studio-selection-workspace__mobile-project-menu" role="group" aria-label="Mobile project menu">
           <Show when={props.saveMode === "download"}><p class="teldra-studio-selection-workspace__mobile-save-help">Saving downloads a project copy; it does not overwrite the opened file.</p></Show>
+          <Show when={authoring()}>
           <button type="button" disabled={!history().canUndo || editingFurniture()} onClick={() => {changeHistory("undo");setMobileProjectOpen(false);}}><StudioIcon name="undo" /> Undo</button>
           <button type="button" disabled={!history().canRedo || editingFurniture()} onClick={() => {changeHistory("redo");setMobileProjectOpen(false);}}><StudioIcon name="redo" /> Redo</button>
+          </Show>
           <button type="button" disabled={!dirty() || saving() || rebaking() || editingFurniture()} onClick={() => void save()}><StudioIcon name="save" /> {saving() ? "Saving…" : "Save project"}</button>
-          <Show when={props.onExportRebakedScene}>
+          <Show when={authoring() && props.onExportRebakedScene}>
             <button type="button" title="Download a new IFC-verified 3D project; the current project stays open and unchanged"
               disabled={dirty() || saving() || rebaking() || editingFurniture()}
               onClick={() => void exportRebake()}>
@@ -707,8 +743,8 @@ export function StudioSelectionWorkspace(
               class="teldra-studio-selection-workspace__gesture-guide">
               <p><strong>Navigate:</strong> drag one finger to orbit, two fingers to pan or pinch to zoom.</p>
               <p><strong>Objects:</strong> tap to select, hold to open actions, double-tap the selected item to frame it.</p>
-              <p><strong>History:</strong> three fingers swipe left to undo or right to redo. Use Project menu buttons if your device reserves this gesture.</p>
-              <p><strong>Editing:</strong> use Move, Rotate, or supported IFC Scale in the dedicated gesture pad. Apply to save the draft; Cancel to discard it.</p>
+              <Show when={authoring()}><p><strong>History:</strong> three fingers swipe left to undo or right to redo. Use Project menu buttons if your device reserves this gesture.</p>
+              <p><strong>Editing:</strong> use Move, Rotate, or supported IFC Scale in the dedicated gesture pad. Apply to save the draft; Cancel to discard it.</p></Show>
             </div>
           </Show>
           <Show when={actionError()}><p role="alert">{actionError()}</p></Show>
@@ -717,11 +753,14 @@ export function StudioSelectionWorkspace(
       <div class="teldra-studio-selection-workspace__project-actions" role="group" aria-label="Project actions">
         <button type="button" aria-expanded={sceneOpen()} aria-controls="teldra-scene-panel" onClick={() => {setSceneOpen(!sceneOpen()); if (window.matchMedia("(max-width: 48rem)").matches) setInspectorOpen(false);}}><StudioIcon name="scene" /> Scene</button>
         <button type="button" aria-expanded={inspectorOpen()} aria-controls="teldra-object-panel" onClick={() => {setInspectorOpen(!inspectorOpen()); if (window.matchMedia("(max-width: 48rem)").matches) setSceneOpen(false);}}><StudioIcon name="inspector" /> Inspector</button>
+        {modeButton()}
         <output aria-live="polite" data-testid={selectedDevice() ? "project-dirty-state" : undefined}>{dirty() ? "Unsaved changes" : "Saved"}</output>
+        <Show when={authoring()}>
         <button type="button" disabled={!history().canUndo || editingFurniture()} onClick={() => changeHistory("undo")}><StudioIcon name="undo" /> Undo</button>
         <button type="button" disabled={!history().canRedo || editingFurniture()} onClick={() => changeHistory("redo")}><StudioIcon name="redo" /> Redo</button>
+        </Show>
         <button type="button" disabled={!dirty() || saving() || rebaking() || editingFurniture()} onClick={() => void save()}><StudioIcon name="save" /> {saving() ? "Saving…" : "Save project"}</button>
-        <Show when={props.onExportRebakedScene}>
+        <Show when={authoring() && props.onExportRebakedScene}>
           <button type="button" title="Download a validated rebuilt .teldra copy without replacing this open project"
             disabled={dirty() || saving() || rebaking() || editingFurniture()}
             onClick={() => void exportRebake()}>
@@ -731,14 +770,14 @@ export function StudioSelectionWorkspace(
         <Show when={editingFurniture()}><span class="teldra-studio-selection-workspace__hint">Apply or cancel the placement before saving or changing history.</span></Show>
         <Show when={actionError()}><p role="alert">{actionError()}</p></Show>
       </div>
-      <div class="teldra-studio-selection-workspace__transform"><TransformToolbar
+      <Show when={authoring()}><div class="teldra-studio-selection-workspace__transform"><TransformToolbar
           selectionLabel={selectedCanonicalId() ? selectedDevice()?.name ?? selectedBuildingRef()?.name ?? selectedBuildingRef()?.kind ?? "Selected object" : undefined}
           unavailable={transformUnavailable()} activeMode={editingFurniture() ? editMode() : null} ready={Boolean(viewport())}
           scale={editingFurniture() && selectedCanonicalId() ? props.controller.furnitureScaleStatus(selectedCanonicalId()!) : undefined}
           onSelectMode={chooseTransformMode}
           onDuplicate={() => void duplicateSelected()} onDelete={requestDelete}
           deleteBlockedReason={deleteBlockedReason()} lifecyclePausedReason={lifecyclePausedReason()}
-          onAdd={openAddDialog} addBlockedReason={addBlockedReason()} /></div>
+          onAdd={openAddDialog} addBlockedReason={addBlockedReason()} /></div></Show>
       <Show when={transformModal() || transformMessage()}>
         <div class="teldra-studio-selection-workspace__transform-hint" role="status" aria-live="polite" data-testid="transform-shortcut-status">
           <Show when={transformModal()}>{modal => <span>{modal().mode === "translate" ? "Move (G)" : modal().mode === "rotate" ? "Rotate (R)" : "Scale (S)"} {modal().axis?.toUpperCase() ?? ""} {modal().numeric} · X/Y/Z constrain · Enter apply · Esc cancel</span>}</Show>
@@ -769,12 +808,12 @@ export function StudioSelectionWorkspace(
             <strong>{selectedDevice()?.name ?? selectedBuildingRef()?.name ?? selectedBuildingRef()?.kind ?? "Selected object"}</strong>
             <small>{selectedDevice() ? "Device" : selectedBuildingRef()?.kind ?? "Building object"}</small>
           </div>
-          <Show when={["furniture", "fixture", "other", "distribution-element"].includes(selectedBuildingRef()?.kind ?? "")}>
+          <Show when={authoring() && ["furniture", "fixture", "other", "distribution-element"].includes(selectedBuildingRef()?.kind ?? "")}>
             <button type="button" disabled={!viewport()} onClick={() => startMobileFurnitureEdit("translate")}><StudioIcon name="move" /> Move</button>
             <button type="button" disabled={!viewport()} onClick={() => startMobileFurnitureEdit("rotate")}><StudioIcon name="rotate" /> Rotate</button>
           </Show>
           <button type="button" onClick={() => {setInspectorOpen(true);setMobileContextOpen(false);}}>Details</button>
-          <Show when={transformUnavailable()}>{info =>
+          <Show when={authoring() && transformUnavailable()}>{info =>
             <p class="teldra-studio-selection-workspace__mobile-reason" role="status" data-testid="mobile-transform-unavailable-reason">
               {info().reason} <strong>Workaround:</strong> {info().workaround}
             </p>}</Show>
@@ -785,7 +824,7 @@ export function StudioSelectionWorkspace(
         <div class="teldra-studio-selection-workspace__mobile-context" role="group" aria-label="Selected object actions">
           <strong>{selectedDevice()?.name ?? selectedBuildingRef()?.name ?? "Selected object"}</strong>
           <button type="button" onClick={() => {setInspectorOpen(true);setMobileContextOpen(false);}}>Details</button>
-          <Show when={["furniture", "fixture", "other", "distribution-element"].includes(selectedBuildingRef()?.kind ?? "")}>
+          <Show when={authoring() && ["furniture", "fixture", "other", "distribution-element"].includes(selectedBuildingRef()?.kind ?? "")}>
             <button type="button" disabled={!viewport()} onClick={() => startMobileFurnitureEdit("translate")}><StudioIcon name="move" /> Move</button>
             <button type="button" disabled={!viewport()} onClick={() => startMobileFurnitureEdit("rotate")}><StudioIcon name="rotate" /> Rotate</button>
             <button type="button" aria-describedby="teldra-mobile-scale-explanation"
@@ -851,7 +890,7 @@ export function StudioSelectionWorkspace(
           <MobileSheetHandle label="Scene" detent={sceneDetent()}
             onDetentChange={next => setMobileDetent("scene", next)} onClose={() => closeMobileSheet("scene")} />
           <h2 id="studio-device-list-title">Scene</h2>
-          <ui-toolbar aria-label="BIM authoring tools" class="teldra-studio-selection-workspace__bim-tools">
+          <Show when={authoring()}><ui-toolbar aria-label="BIM authoring tools" class="teldra-studio-selection-workspace__bim-tools">
             <ui-toolbar-button><button type="button" aria-pressed={!wallDraftOpen()} onClick={() => setWallDraftOpen(false)}
               title="Explore IFC-backed building and scene entities">Explore</button></ui-toolbar-button>
             <ui-toolbar-button><button type="button" aria-pressed={wallDraftOpen()} aria-expanded={wallDraftOpen()}
@@ -863,7 +902,7 @@ export function StudioSelectionWorkspace(
             <ui-toolbar-button focusable-when-disabled="false" disabled><button type="button" title="Door placement requires IFC hosted-opening authoring and derived scene reconciliation">Door (planned)</button></ui-toolbar-button>
             <ui-toolbar-button focusable-when-disabled="false" disabled><button type="button" title="Window placement requires IFC hosted-opening authoring and derived scene reconciliation">Window (planned)</button></ui-toolbar-button>
             <ui-toolbar-button focusable-when-disabled="false" disabled><button type="button" title="Slab authoring requires an IFC geometric representation transaction">Slab (planned)</button></ui-toolbar-button>
-          </ui-toolbar>
+          </ui-toolbar></Show>
           <Show when={wallDraftOpen()}>
             <div id="teldra-wall-draft-panel" class="teldra-studio-selection-workspace__wall-draft">
               <WallPlanDraft currentRevision={() => props.controller.revision} selectedWallGlobalId={() => selectedBuildingRef()?.kind === "wall" ? selectedBuildingRef()!.ifcGlobalId : null} />
@@ -898,8 +937,8 @@ export function StudioSelectionWorkspace(
           <section class="teldra-studio-selection-workspace__categories" aria-label="Object categories" data-testid="object-categories">
             <For each={objectCategories()}>{category =>
               <p data-testid={`object-category-${category.kind}`}>
-                <strong>{category.label}</strong> {category.count} · {category.editable && props.controller.editableScene ? "editable (move, rotate, duplicate, delete)" : "read-only"}
-                <Show when={category.kind === "wall"}>
+                <strong>{category.label}</strong> {category.count}<Show when={authoring()}> · {category.editable && props.controller.editableScene ? "editable (move, rotate, duplicate, delete)" : "read-only"}</Show>
+                <Show when={authoring() && category.kind === "wall"}>
                   {" "}Wall create, edit and remove are tracked in #119, #120 and #121. <button type="button" onClick={() => { setWallDraftOpen(true); setSceneOpen(true); }}
                     title="Open an isolated parametric wall draft; does not modify any IFC wall">Go to wall drafting</button>
                 </Show>
@@ -917,7 +956,7 @@ export function StudioSelectionWorkspace(
           data-mobile-detent={inspectorDetent()}>
         <MobileSheetHandle label="Inspector" detent={inspectorDetent()}
           onDetentChange={next => setMobileDetent("inspector", next)} onClose={() => closeMobileSheet("inspector")} />
-        <Show when={["furniture", "fixture", "other", "distribution-element"].includes(selectedBuildingRef()?.kind ?? "") && selectedBuildingRef()}>{(ref) => <>
+        <Show when={authoring() && ["furniture", "fixture", "other", "distribution-element"].includes(selectedBuildingRef()?.kind ?? "") && selectedBuildingRef()}>{(ref) => <>
           <IfcFurnitureEdit controller={props.controller} canonicalId={ref().id} externalVersion={selectionVersion()} onChange={() => {refreshSelection(); tactile("applied");}}
             onEditingChange={furnitureEditingChanged} onControlsReady={controls => { furnitureControls = controls; }}
             editMode={editMode()} editRequest={editRequest()} viewportDraft={viewportDraft()} viewportScaleDraft={viewportScaleDraft()}
@@ -963,7 +1002,7 @@ export function StudioSelectionWorkspace(
                       : "Building / scene entity"}
                   </p>
                 </Show>
-                <Show when={selectedBuildingRef()?.kind === "wall" && selectedBuildingRef()}>{(wall) =>
+                <Show when={authoring() && selectedBuildingRef()?.kind === "wall" && selectedBuildingRef()}>{(wall) =>
                   <section class="teldra-studio-selection-workspace__wall-context" aria-label="IFC wall authoring context">
                     <h3>Wall — IFC authoring</h3>
                     <p>Selected {wall().name ?? "wall"} (<code>{wall().ifcGlobalId}</code>) is IFC-backed. The browser cannot yet author hosted openings or reconcile its native 21D scene geometry.</p>
@@ -976,7 +1015,7 @@ export function StudioSelectionWorkspace(
                   <div><dt>Source name</dt><dd>{ref().name ?? "Unnamed"}</dd></div>
                   <div><dt>Type</dt><dd>{ref().kind}</dd></div>
                   <div><dt>IFC GlobalId</dt><dd><code>{ref().ifcGlobalId}</code></dd></div>
-                  <div><dt>Editing</dt><dd>{["furniture", "fixture", "other", "distribution-element"].includes(ref().kind) ? "Furniture placement can be edited below after IFC validation." : "This building item is sourced from IFC."}</dd></div>
+                  <Show when={authoring()}><div><dt>Editing</dt><dd>{["furniture", "fixture", "other", "distribution-element"].includes(ref().kind) ? "Furniture placement can be edited below after IFC validation." : "This building item is sourced from IFC."}</dd></div></Show>
                 </dl>}</Show>
               </>
             )}
@@ -990,10 +1029,11 @@ export function StudioSelectionWorkspace(
                 controller={props.controller}
                 deviceId={device().id}
                 hideProjectActions
+                readOnly={!authoring()}
                 externalVersion={selectionVersion()}
                 onChange={refreshSelection}
               />
-              <SpatialEdit controller={props.controller} deviceId={device().id} externalVersion={selectionVersion()} hideHistory onChange={refreshSelection} />
+              <Show when={authoring()}><SpatialEdit controller={props.controller} deviceId={device().id} externalVersion={selectionVersion()} hideHistory onChange={refreshSelection} /></Show>
               <Show when={props.liveState}>
                 {(liveState) => (
                   <SelectedDeviceLiveState

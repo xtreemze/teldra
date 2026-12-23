@@ -47,6 +47,7 @@ test("opens a portable scene in Babylon, shares canonical selection, edits, and 
   await page.getByRole("button", {name: "Reset view", exact: true}).click();
   await expect(page.getByTestId("project-dirty-state")).toHaveText(cleanState ?? "");
 
+  await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   const name = page.getByLabel("Device name");
   await name.fill("Reading lamp");
   await page.getByRole("button", { name: "Apply name" }).click();
@@ -96,6 +97,7 @@ test("Site panel opens from the Studio, accepts manual placement without any net
   await page.getByRole("button", { name: "Open .teldra" }).click();
   await expect(page.getByTestId("viewport-status")).toHaveText("ready");
 
+  await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await page.getByRole("button", { name: "Site", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Site placement" });
   await expect(dialog.getByText("Not placed")).toBeVisible();
@@ -114,4 +116,22 @@ test("Site panel opens from the Studio, accepts manual placement without any net
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("button", { name: "Save project" })).toBeEnabled();
   expect(outbound).toEqual([]);
+});
+
+
+test("device-only project opens read-only and can save committed changes after leaving Edit", async ({ page }) => {
+  await page.goto("/iframe.html?id=studio-browserprojectstudio--device-only&viewMode=story");
+  await page.getByRole("button", { name: "Open .teldra" }).click();
+  const mode = page.getByRole("button", { name: "Edit mode", exact: true });
+  await expect(mode).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("textbox", { name: "Device name" })).toHaveCount(0);
+  await mode.click();
+  await page.getByRole("textbox", { name: "Device name" }).fill("Reading lamp");
+  await page.getByRole("button", { name: "Apply name" }).click();
+  await mode.click();
+  await expect(page.getByRole("textbox", { name: "Device name" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("canonical-device-name")).toHaveText("Reading lamp");
+  await page.getByRole("button", { name: "Save project", exact: true }).click();
+  await expect(page.getByTestId("project-dirty-state")).toHaveText("Saved");
 });

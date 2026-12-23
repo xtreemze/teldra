@@ -162,3 +162,6 @@ body:has(.teldra-browser-studio) { margin: 0; background: #101821; font-family: 
   .teldra-browser-studio__site { justify-content: center; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: .7rem; }
   .teldra-browser-studio__site span { display: none; }
 }
+
+.teldra-browser-studio__fallback-mode { padding: calc(var(--studio-file-strip-bottom, 0px) + .75rem) 1rem .5rem; }
+.teldra-browser-studio__fallback-mode button[aria-pressed="true"] { border-color: #79d8cb; background: #24413f; }

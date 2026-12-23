@@ -5,6 +5,7 @@ test("Studio toolbar uses a single accessible 24px icon system", async ({ page }
   await page.getByRole("button", { name: "Try demo" }).click();
   await expect(page.getByTestId("viewport-status")).toHaveText("ready", { timeout: 90000 });
 
+  await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   for (const name of ["Scene", "Inspector", "Undo", "Redo", "Fit scene", "Fit selection"]) {
     const button = page.getByRole("button", { name, exact: true });
     await expect(button).toHaveCount(1);

@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 async function openDemo(page:Page,query="?demo=sample"){
  await page.goto("./"+query);await page.getByRole("button",{name:"Try demo",exact:true}).click();
  await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
 }
 const tools=(page:Page)=>page.getByRole("toolbar",{name:"Transform tools",exact:true});
 const objects=(page:Page)=>page.getByRole("list",{name:"Building objects",exact:true});
@@ -12,6 +13,7 @@ const reopen=async(page:Page,path:string)=>{
  await page.addInitScript(()=>Object.defineProperty(window,"showOpenFilePicker",{value:undefined,configurable:true}));
  await page.reload();const picker=page.waitForEvent("filechooser");await page.getByRole("button",{name:"Open .teldra",exact:true}).click();
  await(await picker).setFiles(path);await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+ await page.getByRole("button", {name: "Edit mode", exact: true}).click();
 };
 
 test("the Transform toolbar is visible before anything is selected and says what to do",async({page})=>{

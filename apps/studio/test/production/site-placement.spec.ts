@@ -44,6 +44,7 @@ test("Site panel: enter and adjust a placement, confirm, undo/redo, save, reopen
   await page.goto("./");
   await openArchive(page, archive);
 
+  await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await page.getByRole("button", { name: "Site", exact: true }).click();
   await expect(site(page)).toBeVisible();
   await expect(site(page).getByText("Not placed")).toBeVisible();
@@ -104,6 +105,7 @@ test("Site panel: enter and adjust a placement, confirm, undo/redo, save, reopen
 
   await page.reload();
   await openArchive(page, saved);
+  await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await page.getByRole("button", { name: "Site", exact: true }).click();
   await expect(site(page).getByText("Confirmed by you", { exact: true })).toBeVisible();
   await expect(lat(page)).toHaveValue(suggestedLat);
@@ -118,6 +120,7 @@ test("Site panel is usable in the compact layout", async ({ page }, testInfo) =>
   const { archive, overpassRequests } = await setup(page, testInfo);
   await page.goto("./");
   await openArchive(page, archive);
+  await page.getByRole("button", {name: "Edit mode", exact: true}).click();
   await page.getByRole("button", { name: "Site", exact: true }).click();
   await expect(site(page)).toBeVisible();
   await enter(lat(page), "0.5004");
