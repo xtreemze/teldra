@@ -310,6 +310,49 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
       }} />
   </label>;
 
+  const AxisLengthField = (p: { wall: PlanWall }) => {
+    let input!: HTMLInputElement;
+    const [staged, setStaged] = createSignal<{ wall: PlanWall; mm: number; changes: readonly IfcWallChange[] | null } | null>(null);
+    const canApply = () => staged()?.wall === p.wall && staged()?.changes === preview() && preview() !== null;
+    const cancel = () => {
+      setStaged(null);
+      input.value = String(Number((p.wall.length * 1000).toFixed(3)));
+      setPreview(null); setRefusal(null); setInfo("Axis edit cancelled. IFC is unchanged.");
+    };
+    const apply = () => {
+      const draft = staged();
+      if (!draft || !canApply()) return;
+      if (commit(updateOp(p.wall.ifcGlobalId, resizeWallLength(p.wall, draft.mm / 1000)), `Set ${p.wall.name} axis length to ${draft.mm} mm.`)) {
+        setStaged(null);
+      }
+    };
+    return <>
+      <label>Wall axis length (mm)
+        <input ref={input} type="number" step="any" min="0.001" inputMode="decimal"
+          value={Number((p.wall.length * 1000).toFixed(3))} data-testid="plan-field-length"
+          onInput={() => {
+            const mm = parse(input);
+            setStaged(null);
+            if (Math.abs(mm / 1000 - p.wall.length) < 1e-9) {
+              setPreview(null); setRefusal(null);
+              return;
+            }
+            try {
+              if (runPreview(updateOp(p.wall.ifcGlobalId, resizeWallLength(p.wall, mm / 1000)))) {
+                setStaged({ wall: p.wall, mm, changes: preview() });
+              }
+            } catch (error) { showRefusal(`Refused: ${error instanceof Error ? error.message : String(error)}`); }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") { event.stopPropagation(); cancel(); }
+            if (event.key === "Enter") event.preventDefault();
+          }} />
+      </label>
+      <button type="button" disabled={!canApply()} onClick={apply}>Apply axis length</button>
+      <button type="button" onClick={cancel}>Cancel axis edit</button>
+    </>;
+  };
+
   const undo = () => { if (editor().undo()) { setPreview(null); setRefusal(null); setInfo("Undid the last IFC wall edit."); refresh(); props.host.onCommitted(); } };
   const redo = () => { if (editor().redo()) { setPreview(null); setRefusal(null); setInfo("Redid the IFC wall edit."); refresh(); props.host.onCommitted(); } };
 
@@ -399,7 +442,7 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
               onPointerDown={(event) => { const base = selectedWall(); if (base) beginEndpointDrag(base, end, event); }}
               onKeyDown={(event) => { const base = selectedWall(); if (base) arrow(event, base, end); }} />;
           }}</For>
-          <text class="teldra-plan-view__dimension" x={(wall().planStart[0] + wall().planEnd[0]) / 2} y={(wall().planStart[1] + wall().planEnd[1]) / 2 - 12} text-anchor="middle">{fmt(wall().length)} m</text>
+          <text class="teldra-plan-view__dimension" data-testid="plan-axis-label" pointer-events="none" x={(wall().planStart[0] + wall().planEnd[0]) / 2} y={(wall().planStart[1] + wall().planEnd[1]) / 2 - 12} text-anchor="middle">Wall axis · {Number((wall().length * 1000).toFixed(3))} mm</text>
           {(() => {
             const o = wall().planOutline;
             const mx = (o[2][0] + o[3][0]) / 2, my = (o[2][1] + o[3][1]) / 2;
@@ -436,10 +479,10 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
     <Show when={selectedWall()}>{(wall) => <form class="teldra-plan-view__numeric" aria-label={`Dimensions of ${wall().name}`} onSubmit={(event) => event.preventDefault()}>
       <h4>{wall().name} <small>{wall().ifcGlobalId}</small></h4>
       <Show when={wall().hostsOpenings}><p class="teldra-plan-view__hosted">This wall hosts a door or window opening. Edits are refused until opening re-hosting is supported.</p></Show>
-      <NumberField wall={wall()} field="length" label="Length (m)" />
+      <AxisLengthField wall={wall()} />
       <NumberField wall={wall()} field="thickness" label="Thickness (m)" />
       <NumberField wall={wall()} field="height" label="Height (m)" />
-      <p class="teldra-plan-view__hint">Start ({fmt(wall().start[0])}, {fmt(wall().start[1])}) → end ({fmt(wall().end[0])}, {fmt(wall().end[1])}) m. Length keeps the start point and direction.</p>
+      <p class="teldra-plan-view__hint">Start ({fmt(wall().start[0])}, {fmt(wall().start[1])}) → end ({fmt(wall().end[0])}, {fmt(wall().end[1])}) m. The wall axis is measured between its endpoints, not between finished faces. The start point stays fixed.</p>
     </form>}</Show>
   </section>;
 }
