@@ -111,10 +111,22 @@ describe("canvas gesture arbitration", () => {
     expect(mixed.up(pointer(1, 150, 100, 120))).toBeNull();
   });
 
+  it("emits a direct tap on release and suppresses its compatibility click", () => {
+    const g = new CanvasGestureArbiter();
+    g.down(pointer(1, 50, 60, 10));
+    expect(g.up(pointer(1, 50, 60, 50))).toEqual({type: "tap", x: 50, y: 60});
+    expect(g.suppressClick(55)).toBe(true);
+    // Taking a real step instead of tapping must not generate a pick.
+    g.down(pointer(2, 50, 60, 400));
+    g.move(pointer(2, 56, 60, 420));
+    expect(g.up(pointer(2, 56, 60, 440))).toBeNull();
+    expect(g.suppressClick(445)).toBe(true);
+  });
+
   it("recognizes a spatially and temporally bounded double tap only", () => {
     const g = new CanvasGestureArbiter();
     g.down(pointer(1, 75, 110, 0));
-    expect(g.up(pointer(1, 75, 110, 40))).toBeNull();
+    expect(g.up(pointer(1, 75, 110, 40))).toEqual({type: "tap", x: 75, y: 110});
     g.down(pointer(2, 85, 115, 180));
     expect(g.up(pointer(2, 85, 115, 215))).toEqual({type: "doubletap", x: 85, y: 115});
     expect(g.suppressClick(230)).toBe(true);
@@ -122,22 +134,22 @@ describe("canvas gesture arbitration", () => {
     const far = new CanvasGestureArbiter();
     far.down(pointer(1, 30, 20, 0)); far.up(pointer(1, 30, 20, 10));
     far.down(pointer(2, 200, 20, 80));
-    expect(far.up(pointer(2, 200, 20, 100))).toBeNull();
+    expect(far.up(pointer(2, 200, 20, 100))).toEqual({type: "tap", x: 200, y: 20});
 
     const late = new CanvasGestureArbiter();
     late.down(pointer(1, 30, 20, 0)); late.up(pointer(1, 30, 20, 10));
     late.down(pointer(2, 30, 20, 500));
-    expect(late.up(pointer(2, 30, 20, 510))).toBeNull();
+    expect(late.up(pointer(2, 30, 20, 510))).toEqual({type: "tap", x: 30, y: 20});
   });
 
-  it("clears double-tap state across resize/visibility reset without blocking a fresh click", () => {
+  it("clears double-tap state across resize/visibility reset without blocking a fresh direct tap", () => {
     const g = new CanvasGestureArbiter();
     g.down(pointer(1, 40, 60, 0));
-    expect(g.up(pointer(1, 40, 60, 30))).toBeNull();
+    expect(g.up(pointer(1, 40, 60, 30))).toEqual({type: "tap", x: 40, y: 60});
     g.abort(90); // No active contact; previous tap must still be forgotten.
-    expect(g.suppressClick(110)).toBe(false);
+    expect(g.suppressClick(110)).toBe(true); // The earlier synthetic click is still redundant.
     g.down(pointer(2, 40, 60, 120));
-    expect(g.up(pointer(2, 40, 60, 145))).toBeNull();
+    expect(g.up(pointer(2, 40, 60, 145))).toEqual({type: "tap", x: 40, y: 60});
   });
 
   it("cancels every active contact on pointer cancellation and never replays history", () => {

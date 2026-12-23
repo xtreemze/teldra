@@ -44,3 +44,51 @@ test("touch: select, drag the 3D gizmo with a finger, apply, undo",async({page})
  await expect(x).toHaveValue("1");
  expect(errors).toEqual([]);
 });
+
+test("compact viewport tap exposes Move and Rotate without opening the scene or inspector", async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto("./?demo=sample&e2e=1");
+  await page.getByRole("button", {name: "Try demo", exact: true}).tap();
+  await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+
+  const chair = await page.evaluate(() => {
+    const {manifest, viewport} = (window as any).__teldraE2E;
+    const node = manifest.nodes.find((entry: {canonicalId: string}) => entry.canonicalId.startsWith("furniture:"));
+    return viewport.projectNode(node.nodeKey) as {clientX: number; clientY: number} | null;
+  });
+  expect(chair).not.toBeNull();
+  await page.touchscreen.tap(chair!.clientX, chair!.clientY);
+  const actions = page.getByRole("group", {name: "Mobile selection actions"});
+  await expect(actions).toContainText("Chair");
+  await expect(page.locator("#teldra-scene-panel")).toBeHidden();
+  await expect(page.locator("#teldra-object-panel")).toBeHidden();
+  await expect(actions.getByRole("button", {name: "Rotate", exact: true})).toBeEnabled();
+  await actions.getByRole("button", {name: "Move", exact: true}).tap();
+  const toolbar = page.getByRole("group", {name: "Touch editing mode"});
+  await expect(toolbar.getByRole("button", {name: "Move", exact: true})).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#teldra-object-panel")).toBeHidden();
+
+  // An unrelated contact during explicit editing may navigate, but cannot
+  // select a different object or throw away the staged transform.
+  const background = await page.getByTestId("twin-canvas").evaluate(canvas => {
+    const {viewport} = (window as any).__teldraE2E;
+    const rect = canvas.getBoundingClientRect();
+    for (const [xRatio, yRatio] of [[.15,.42],[.85,.42],[.15,.28],[.85,.28]]) {
+      const x = rect.left + rect.width * xRatio;
+      const y = rect.top + rect.height * yRatio;
+      if (document.elementFromPoint(x, y) === canvas && !viewport.pick(x, y)) return {x, y};
+    }
+    return null;
+  });
+  expect(background).not.toBeNull();
+  await page.touchscreen.tap(background!.x, background!.y);
+  await expect(toolbar).toBeVisible();
+  await toolbar.getByRole("button", {name: "Rotate", exact: true}).tap();
+  await expect(toolbar.getByRole("button", {name: "Rotate", exact: true})).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("group", {name: "Touch transform actions"})
+    .getByRole("button", {name: "Cancel", exact: true}).tap();
+  await expect(actions).toContainText("Chair");
+  await page.getByRole("button", {name: "Project", exact: true}).tap();
+  await expect(page.getByRole("group", {name: "Mobile project menu"})
+    .getByRole("button", {name: "Save project", exact: true})).toBeDisabled();
+});

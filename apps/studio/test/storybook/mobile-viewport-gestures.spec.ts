@@ -34,6 +34,21 @@ test("three-touch horizontal swipe emits one undo/redo intent without selecting 
   await expect(page.getByTestId("touch-intent")).toHaveText("redo");
 });
 
+test("a stationary touch selects the object directly without a compatibility click", async ({page}) => {
+  const x = Number(await page.getByTestId("touch-projected-x").textContent());
+  const y = Number(await page.getByTestId("touch-projected-y").textContent());
+  const canvas = page.getByTestId("twin-canvas");
+  await expect(page.getByTestId("touch-selected-id")).toHaveText("none");
+  await canvas.evaluate((element, at) => {
+    for (const type of ["pointerdown", "pointerup"]) {
+      element.dispatchEvent(new PointerEvent(type, {bubbles: true, cancelable: true,
+        pointerId: 31, pointerType: "touch", clientX: at.x, clientY: at.y}));
+    }
+  }, {x, y});
+  await expect(page.getByTestId("touch-selected-id")).toHaveText("wall:fixture");
+  await expect(page.getByTestId("touch-intent")).toHaveText("none");
+});
+
 test("double-tap frames only the selected picked object", async ({page}) => {
   const x = Number(await page.getByTestId("touch-projected-x").textContent());
   const y = Number(await page.getByTestId("touch-projected-y").textContent());
@@ -104,6 +119,12 @@ test("explicit project deselection prevents stale internal picks from framing", 
   await expect(page.getByTestId("touch-selected-id")).toHaveText("none");
   await page.getByTestId("twin-canvas").evaluate((element, at) => {
     for (const id of [21, 22]) {
+      if (id === 22) {
+        const clear = [...document.querySelectorAll("button")]
+          .find(button => button.textContent?.trim() === "Clear project selection");
+        if (!clear) throw new Error("Missing fixture clear selection control.");
+        clear.click();
+      }
       element.dispatchEvent(new PointerEvent("pointerdown", {bubbles: true, cancelable: true,
         pointerId: id, pointerType: "touch", clientX: at.x, clientY: at.y}));
       element.dispatchEvent(new PointerEvent("pointerup", {bubbles: true, cancelable: true,
@@ -111,6 +132,8 @@ test("explicit project deselection prevents stale internal picks from framing", 
     }
   }, {x, y});
   await expect(page.getByTestId("touch-intent")).toHaveText("none");
+  // The new explicit tap is allowed to select, but may not frame a stale selection.
+  await expect(page.getByTestId("touch-selected-id")).toHaveText("wall:fixture");
 });
 
 test("hybrid mouse picks and keyboard activations remain usable directly after a touch swipe", async ({page}) => {
