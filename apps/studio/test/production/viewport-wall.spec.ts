@@ -4,6 +4,7 @@ for (const viewport of [{width:390,height:844},{width:844,height:390},{width:128
   test.describe("Wall tool " + viewport.width, () => {
     test.use({viewport, hasTouch:viewport.width < 1000});
     test("place, resize, cancel removal, delete and undo", async ({page}) => {
+      await page.addInitScript(()=>Object.defineProperty(window,"showOpenFilePicker",{value:undefined,configurable:true}));
       await page.goto("./?demo=sample&e2e=1");
       const button = (name:string) => page.getByRole("button",{name,exact:true});
       await button("Try demo").click();
@@ -32,7 +33,21 @@ for (const viewport of [{width:390,height:844},{width:844,height:390},{width:128
       await openEdit();
       await editor.getByLabel("Height (m)").fill("3.1");
       await commit("Apply wall");
-      await openEdit();
+      if (viewport.width >= 1000) {
+        const pending = page.waitForEvent("download");
+        await button("Save project").click();
+        const path = test.info().outputPath("wall.teldra");
+        await (await pending).saveAs(path);
+        await page.reload();
+        const picker = page.waitForEvent("filechooser");
+        await button("Open .teldra").click();
+        await (await picker).setFiles(path);
+        await expect(page.getByTestId("viewport-status")).toHaveText("ready");
+        await button("Scene").click();
+        await page.getByRole("list",{name:"Building objects",exact:true})
+          .getByRole("button",{name:/^Wall [A-Za-z0-9_$]{6} wall$/}).click();
+        await button("Edit wall").click();
+      } else await openEdit();
       await expect(editor.getByLabel("Height (m)")).toHaveValue("3.1");
       await editor.getByRole("button",{name:"Delete",exact:true}).click();
       await button("Review").click();

@@ -20,3 +20,9 @@
 @media (min-width: 48rem), (orientation: landscape) {
   .wall-tool section { left: auto; width: min(19rem, 44vw); max-height: calc(100dvh - 3rem); }
 }
+
+.wall-tool-launch { position: absolute; z-index: 14; left: .85rem; bottom: 2.2rem; }
+.wall-tool-launch button { min-height: 44px; }
+@media (max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
+  .wall-tool-launch { display: none; }
+}
