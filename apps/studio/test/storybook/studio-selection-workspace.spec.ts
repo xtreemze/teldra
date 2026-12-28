@@ -256,7 +256,8 @@ test("Scene and Inspector share a single closed-by-default tray", async ({page})
   await expect(inspector).toBeHidden();
   await page.getByRole("button", {name: "Scene", exact: true}).click();
   await expect(scene).toBeVisible();
-  await scene.getByRole("button", {name: /Living room floor lamp/}).click();
+  await scene.getByRole("list", {name: "Devices", exact: true})
+        .getByRole("button", {name: /Living room floor lamp/}).click();
   await expect(scene).toBeHidden();
   await expect(inspector).toBeVisible();
 });
@@ -272,7 +273,8 @@ test.describe("touch dock", () => {
       await expect(dock).toBeInViewport({ratio: 1});
       await page.getByTestId("mobile-scene-trigger").tap();
       await expect(dock).toBeHidden();
-      await page.locator("#teldra-scene-panel").getByRole("button", {name: /Living room floor lamp/}).tap();
+      await page.locator("#teldra-scene-panel").getByRole("list", {name: "Devices", exact: true})
+        .getByRole("button", {name: /Living room floor lamp/}).tap();
       await expect(dock).toBeInViewport({ratio: 1});
       await expect(dock.getByRole("button", {name: "Move"})).toHaveCount(0);
       await dock.getByRole("button", {name: "Details"}).tap();
