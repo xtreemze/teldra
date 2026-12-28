@@ -1,3 +1,4 @@
+export {finishTools,type finishOverrides} from "./finish-overrides.js";
 export {
   BabylonIdentityError,
   indexSceneManifest,
@@ -20,3 +21,5 @@ export type { FurnitureWorldPose, FurniturePlacement, FurnitureEditSession, Scen
 export type { FurnitureMeasuredBounds } from "./furniture-bounds.js";
 export { applySceneMeshUpdate, SceneMeshUpdateUnsupportedError, type SceneMeshUpdateContext } from "./scene-mesh-update.js";
 export { RendererLifecycle, classifyEngineInitFailure, planEngineInit, type RendererState, type RendererLifecycleEvent, type EngineInitFallback } from "./renderer-lifecycle.js";
+
+export type { FinishData } from "./exchange.js";
