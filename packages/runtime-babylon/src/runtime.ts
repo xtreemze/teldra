@@ -1,3 +1,5 @@
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Camera } from "@babylonjs/core/Cameras/camera";
 import { cameraState, orientCamera, syncProjection, zoomCamera, panCamera, fitCamera, syncCameraDepth, isMeshInteractable, stopCameraMotion, OneShotLoad, SceneLayers, type ViewState, type ViewDirection, type ViewProjection } from "./view-controls.js";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
@@ -117,6 +119,8 @@ export interface BabylonTwinRuntime {
   injectContextLoss(): boolean;
   projectNode(nodeKey: string): BabylonClientPoint | null;
   setSelection(canonicalId: string | null): void;
+  wallPoint(clientX: number, clientY: number, elevation: number): [number, number] | null;
+  wallPreview(walls: readonly {start: readonly [number,number]; end: readonly [number,number]; thickness:number; height:number; elevation:number}[], removing: boolean): () => void;
   pick(clientX: number, clientY: number): TwinRenderIdentity | null;
   inspectSurfaceAt(clientX: number, clientY: number): SurfaceProbe | null;
   inspectGpuAt(clientX: number, clientY: number): Promise<GpuFloorInspection>;
@@ -889,6 +893,39 @@ export async function createBabylonTwinRuntime(
     },
 
     setSelection(canonicalId){selectionId=canonicalId;},
+    wallPoint(clientX, clientY, elevation) {
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left, y = clientY - rect.top;
+      if (x < 0 || y < 0 || x > rect.width || y > rect.height || !scene.activeCamera) return null;
+      const ray = scene.createPickingRay(x, y, Matrix.Identity(), scene.activeCamera);
+      const inverse = Matrix.Invert(Matrix.FromArray(manifest.scene.canonicalToScene));
+      const origin = Vector3.TransformCoordinates(ray.origin, inverse);
+      const direction = Vector3.TransformNormal(ray.direction, inverse);
+      if (Math.abs(direction.z) < 1e-7) return null;
+      const t = (elevation - origin.z) / direction.z;
+      if (t <= 0 || !Number.isFinite(t)) return null;
+      return [origin.x + direction.x * t, origin.y + direction.y * t];
+    },
+    wallPreview(walls, removing) {
+      const frame = Matrix.FromArray(manifest.scene.canonicalToScene);
+      const material = new StandardMaterial("Wall preview", scene);
+      material.disableLighting = true;
+      material.emissiveColor = Color3.FromHexString(removing ? "#ff674c" : "#20e7cb");
+      material.alpha = 0.6;
+      material.backFaceCulling = false;
+      const meshes = walls.map(({start, end, thickness, height, elevation}) => {
+        const dx = end[0] - start[0], dy = end[1] - start[1];
+        const mesh = CreateBox("Wall preview", {width:Math.hypot(dx,dy), depth:height, height:thickness}, scene);
+        mesh.isPickable = false;
+        mesh.material = material;
+        const world = Matrix.RotationZ(Math.atan2(dy,dx)).multiply(
+          Matrix.Translation(start[0]+dx/2, start[1]+dy/2, elevation+height/2));
+        mesh.bakeTransformIntoVertices(world.multiply(frame));
+        mesh.refreshBoundingInfo();
+        return mesh;
+      });
+      return () => { for (const mesh of meshes) mesh.dispose(); material.dispose(); };
+    },
     pick(clientX: number, clientY: number): TwinRenderIdentity | null {
       return pickAtClient(clientX, clientY);
     },

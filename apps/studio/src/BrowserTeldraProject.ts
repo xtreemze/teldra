@@ -614,8 +614,14 @@ export async function openBrowserTeldraProject(
     })();
     const createModelCache = async () => { const { api, edit } = await loadRuntime(); return new edit.IfcModelCache(api); };
     const createAdapter = () => adapterPromise ??= (async () => {
-      const { api, edit: { readFurniturePose, writeFurniturePose, readFurnitureGeometryScale, writeFurnitureGeometryScale, readFurnitureSourceDimensions, readFurnitureTessellationSignature, duplicateFurniture, removeFurniture, furnitureRemovalBlock, insertFurniture, readPlanSource } } = await loadRuntime();
+      const { api, edit: { readFurniturePose, writeFurniturePose, readFurnitureGeometryScale, writeFurnitureGeometryScale, readFurnitureSourceDimensions, readFurnitureTessellationSignature, duplicateFurniture, removeFurniture, furnitureRemovalBlock, insertFurniture, readPlanSource, createIfcWallAdapter } } = await loadRuntime();
       return {
+        walls: createIfcWallAdapter(api),
+        changedWalls(source: Uint8Array, current: Uint8Array) {
+          const prior = new Map(readPlanSource(api, source).walls.map(w => [w.globalId, JSON.stringify(w)]));
+          return readPlanSource(api, current).walls
+            .filter(w => prior.get(w.globalId) !== JSON.stringify(w)).map(w => w.globalId);
+        },
         read: (bytes: Uint8Array, id: string) => readFurniturePose(api, bytes, id),
         write: (bytes: Uint8Array, id: string, pose: import("@teldra/application").FurnitureWorldPose) => writeFurniturePose(api, bytes, id, pose),
         readScale: (bytes: Uint8Array, id: string) => readFurnitureGeometryScale(api, bytes, id),
