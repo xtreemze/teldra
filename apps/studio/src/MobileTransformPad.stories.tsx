@@ -7,7 +7,7 @@ function Harness(props: {mode: "translate" | "rotate" | "scale"; startExpanded?:
   const [mode, setMode] = createSignal(props.mode);
   const [pose, setPose] = createSignal<FurnitureWorldPose>({position: [1, 2, 3], yawRadians: 0});
   const [scale, setScale] = createSignal<FurnitureGeometryScale>([1, 1, 1]);
-  return <div style={{position: "relative", width: "390px", height: "700px", background: "#14202b", color: "#e7edf4"}}>
+  return <div style={{position: "relative", width: "min(390px, 100vw)", height: "min(700px, 100dvh)", background: "#14202b", color: "#e7edf4"}}>
     <output data-testid="mobile-transform-pose">{JSON.stringify(pose())}</output>
     <output data-testid="mobile-transform-scale">{JSON.stringify(scale())}</output>
     <MobileTransformPad mode={mode()} onModeChange={setMode} scaleAvailable={true} startExpanded={props.startExpanded ?? false} pose={pose} scale={scale} onPreview={setPose} onScalePreview={setScale}

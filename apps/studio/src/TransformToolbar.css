@@ -9,4 +9,4 @@
 .teldra-studio-selection-workspace__transform .teldra-transform-toolbar { flex-direction: column-reverse; align-items: stretch; }
 .teldra-studio-selection-workspace__transform button { min-height: 2rem; padding: .3rem .55rem; font-size: .75rem; }
 .teldra-studio-selection-workspace__transform .teldra-transform-toolbar__reason { color: #ffd2c9; }
-@media (max-width: 48rem) { .teldra-studio-selection-workspace__transform { display: none; } }
+@media (max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) { .teldra-studio-selection-workspace__transform { display: none; } }

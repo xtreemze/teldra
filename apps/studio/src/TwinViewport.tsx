@@ -93,7 +93,7 @@ export function TwinViewport(props: TwinViewportProps) {
     const gestures = new CanvasGestureArbiter();
     let holdTimer: ReturnType<typeof setTimeout> | undefined;
     const enabled = () => !props.gesturesDisabled &&
-      window.matchMedia("(max-width: 48rem)").matches;
+      window.matchMedia("(max-width: 48rem), (max-width: 64rem) and (max-height: 32rem) and (pointer: coarse)").matches;
     const clearHold = () => {
       if (holdTimer !== undefined) clearTimeout(holdTimer);
       holdTimer = undefined;
