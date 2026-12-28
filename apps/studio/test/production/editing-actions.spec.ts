@@ -1,3 +1,4 @@
+import {showTray} from "./workspace-trays";
 import {expect,test,type Page} from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -30,6 +31,7 @@ test("the Transform toolbar is visible before anything is selected and says what
 test("select, drag the 3D gizmo, apply, undo, redo, save and reopen keeps one history and exact IFC agreement",async({page},testInfo)=>{
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
  await openDemo(page,"?demo=sample&e2e=1");
+ await showTray(page);
  await objects(page).getByRole("button",{name:/^Chair furniture$/}).click();
  await tools(page).getByRole("button",{name:"Move",exact:true}).click();
  const x=page.getByLabel("Position X (m)",{exact:true});
@@ -58,6 +60,7 @@ test("select, drag the 3D gizmo, apply, undo, redo, save and reopen keeps one hi
  const pending=page.waitForEvent("download");await save.click();
  const path=testInfo.outputPath("gizmo-move.teldra");await (await pending).saveAs(path);
  await reopen(page,path);
+ await showTray(page);
  await objects(page).getByRole("button",{name:/^Chair furniture$/}).click();
  await tools(page).getByRole("button",{name:"Move",exact:true}).click();
  expect(Number(await x.inputValue())).toBeCloseTo(draggedX,2);
@@ -68,6 +71,7 @@ test("select, drag the 3D gizmo, apply, undo, redo, save and reopen keeps one hi
 test("Add object: choose a catalog item, it is inserted into IFC and the twin, moved, undone, redone, saved and reopened",async({page},testInfo)=>{
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
  await openDemo(page);
+ await showTray(page);
  const before=await objects(page).getByRole("button").count();
  await tools(page).getByRole("button",{name:"Add object",exact:true}).click();
  const dialog=page.getByRole("dialog",{name:"Add object"});
@@ -76,21 +80,26 @@ test("Add object: choose a catalog item, it is inserted into IFC and the twin, m
  await expect(dialog.getByText(/CC0-1.0/).first()).toBeVisible(); // licence is part of the choice
  await dialog.getByRole("button",{name:/^Add Box chair/}).click();
  const added=objects(page).getByRole("button",{name:/^Box chair furniture$/});
+ await expect(page.getByLabel("Position X (m)", {exact:true})).toBeVisible({timeout:180000});
+ await showTray(page);
  await expect(added).toBeVisible();
  await expect(added).toHaveAttribute("aria-pressed","true");
  await expect(objects(page).getByRole("button")).toHaveCount(before+1);
+ await showTray(page, "Inspector");
  await expect(tools(page).getByRole("button",{name:"Move",exact:true})).toHaveAttribute("aria-pressed","true");
  const x=page.getByLabel("Position X (m)",{exact:true});
  await x.fill("2.5");await page.getByRole("button",{name:"Apply placement",exact:true}).click();
  const save=page.getByRole("button",{name:"Save project",exact:true});
  await expect(save).toBeEnabled();
  await page.getByRole("button",{name:"Undo",exact:true}).click();await page.getByRole("button",{name:"Undo",exact:true}).click();
+ await showTray(page);
  await expect(added).toHaveCount(0);await expect(save).toBeDisabled();
  await page.getByRole("button",{name:"Redo",exact:true}).click();await page.getByRole("button",{name:"Redo",exact:true}).click();
  await expect(added).toBeVisible();
  const pending=page.waitForEvent("download");await save.click();
  const path=testInfo.outputPath("added.teldra");await (await pending).saveAs(path);
  await reopen(page,path);
+ await showTray(page);
  await expect(added).toBeVisible();
  await added.click();await tools(page).getByRole("button",{name:"Move",exact:true}).click();
  await expect(x).toHaveValue("2.5");
@@ -98,12 +107,14 @@ test("Add object: choose a catalog item, it is inserted into IFC and the twin, m
  // Remove it again, with confirmation.
  await tools(page).getByRole("button",{name:"Delete",exact:true}).click();
  await page.getByRole("alertdialog",{name:"Confirm delete"}).getByRole("button",{name:/^Delete /}).click();
+ await showTray(page);
  await expect(added).toHaveCount(0);
  expect(errors).toEqual([]);
 });
 
 test("a device-bound fixture explains before any click why it cannot be removed",async({page})=>{
  await openDemo(page);
+ await showTray(page);
  await objects(page).getByRole("button",{name:/lamp/i}).first().click();
  const del=tools(page).getByRole("button",{name:"Delete",exact:true});
  await expect(del).toBeDisabled();
@@ -116,6 +127,7 @@ test("a device-bound fixture explains before any click why it cannot be removed"
 
 test("object categories say what is editable and where unfinished wall editing lives",async({page})=>{
  await openDemo(page);
+ await showTray(page);
  const summary=page.getByTestId("object-categories");
  await expect(summary).toContainText("Furniture");
  await expect(summary).toContainText("editable");
@@ -133,6 +145,8 @@ test("compact layout offers Add object and explains unsupported selections witho
  await page.getByRole("toolbar",{name:"BIM authoring tools"}).getByRole("button",{name:"Add object",exact:true}).click();
  await expect(page.getByRole("dialog",{name:"Add object"})).toBeVisible();
  await page.getByRole("dialog",{name:"Add object"}).getByRole("button",{name:"Cancel",exact:true}).click();
+ await showTray(page);
  await objects(page).getByRole("button",{name:/wall/i}).first().click();
- await expect(page.getByRole("group",{name:"Mobile selection actions"}).getByTestId("mobile-transform-unavailable-reason")).toContainText("Workaround");
+ await page.getByRole("button", {name:"More object actions"}).click();
+ await expect(page.getByRole("group",{name:"Selected object actions"}).getByTestId("mobile-transform-unavailable-reason")).toContainText("Workaround");
 });

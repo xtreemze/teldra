@@ -1,3 +1,4 @@
+import {showTray} from "./workspace-trays";
 import {expect,test} from "@playwright/test";
 
 // Integrated check on the real 21D Sweet Home 3D project (git lfs pull examples/21d-sweethome3d), not a fixture.
@@ -15,6 +16,7 @@ test("21D: duplicate, move, delete, undo/redo, save and reopen real furniture wi
   await page.goto("./?e2e=1");
   await expect(page.getByTestId("viewport-status")).toHaveText("ready",{timeout:150000});
  });
+ await showTray(page);
  const objects=page.getByRole("list",{name:"Building objects",exact:true});
  const furniture=objects.getByRole("button",{name:/ furniture$/});
  const total=await furniture.count();
@@ -29,6 +31,8 @@ test("21D: duplicate, move, delete, undo/redo, save and reopen real furniture wi
  await page.keyboard.press("Shift+D");
  const copy=objects.getByRole("button",{name:new RegExp("^"+label.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+" \\(copy\\) furniture$")});
  await phase("duplicate",async()=>{
+  await expect(page.getByLabel("Position X (m)", {exact:true})).toBeVisible({timeout:180000});
+  await showTray(page);
   await expect(copy).toBeVisible({timeout:180000});
   await expect(copy).toHaveAttribute("aria-pressed","true");
   await expect(objects.getByRole("button")).toHaveCount(originalCount+1);
@@ -55,6 +59,7 @@ test("21D: duplicate, move, delete, undo/redo, save and reopen real furniture wi
  const born=await probe(copyId);
  console.log("21D copy mesh probe",JSON.stringify(born));
  expect(born.hits).toBeGreaterThan(0);
+ await showTray(page, "Inspector");
  const x=page.getByLabel("Position X (m)",{exact:true});
  const startX=Number(await x.inputValue());
  await phase("move",async()=>{
@@ -64,9 +69,11 @@ test("21D: duplicate, move, delete, undo/redo, save and reopen real furniture wi
  });
  // Delete the original; undo; redo.
  await phase("delete-undo-redo",async()=>{
+  await showTray(page);
   await target.click();
   await tools.getByRole("button",{name:"Delete",exact:true}).click();
   await page.getByRole("alertdialog",{name:"Confirm delete"}).getByRole("button",{name:/^Delete /}).click();
+  await showTray(page);
   await expect(objects.getByRole("button")).toHaveCount(originalCount);
   await settled();
   await page.getByRole("button",{name:"Undo",exact:true}).click();
@@ -96,6 +103,7 @@ test("21D: duplicate, move, delete, undo/redo, save and reopen real furniture wi
  });
  await phase("reopen-ready",async()=>{
   await expect(page.getByTestId("viewport-status")).toHaveText("ready",{timeout:240000});
+  await showTray(page);
   await expect(objects.getByRole("button")).toHaveCount(originalCount+1);
   await expect(copy).toBeVisible();
  });
@@ -114,6 +122,7 @@ test("21D: incremental scene regeneration timing (cold and warm, >=10 runs each 
  test.setTimeout(600000);
  await page.goto("./?e2e=1");
  await expect(page.getByTestId("viewport-status")).toHaveText("ready",{timeout:150000});
+ await showTray(page);
  const objects=page.getByRole("list",{name:"Building objects",exact:true});
  await objects.getByRole("button",{name:/ furniture$/}).first().click();
  const targetId=(await page.getByTestId("workspace-selected-canonical-id").textContent())!.trim();
