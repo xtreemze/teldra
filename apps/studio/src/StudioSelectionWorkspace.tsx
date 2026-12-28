@@ -911,7 +911,7 @@ export function StudioSelectionWorkspace(
           <section class="teldra-studio-selection-workspace__categories" aria-label="Object categories" data-testid="object-categories">
             <For each={objectCategories()}>{category =>
               <p data-testid={`object-category-${category.kind}`}>
-                <strong>{category.label}</strong> {category.count} · {category.editable && props.controller.editableScene ? "editable (move, rotate, duplicate, delete)" : "read-only"}
+                <strong>{category.label}</strong> {category.count} · {category.kind === "wall" && props.controller.editableScene ? "editable when IFC dependencies allow" : category.editable && props.controller.editableScene ? "editable (move, rotate, duplicate, delete)" : "read-only"}
                 <Show when={category.kind === "wall"}>
                   {" "}Use New wall for 3D authoring. <button type="button" onClick={() => { setWallDraftOpen(true); setTray("scene"); }}
                     title="Open an isolated parametric wall draft; does not modify any IFC wall">Go to wall drafting</button>

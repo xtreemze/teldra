@@ -919,7 +919,7 @@ export async function createBabylonTwinRuntime(
         mesh.isPickable = false;
         mesh.material = material;
         const world = Matrix.RotationZ(Math.atan2(dy,dx)).multiply(
-          Matrix.Translation(start[0]+dx/2, start[1]+dy/2, elevation+height/2));
+          Matrix.Translation(start[0]+dx/2-dy*thickness/(2*Math.hypot(dx,dy)), start[1]+dy/2+dx*thickness/(2*Math.hypot(dx,dy)), elevation+height/2));
         mesh.bakeTransformIntoVertices(world.multiply(frame));
         mesh.refreshBoundingInfo();
         return mesh;

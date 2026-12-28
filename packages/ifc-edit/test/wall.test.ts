@@ -1,8 +1,9 @@
+import {IfcFurnitureEditor} from "@teldra/application";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 import fixture from "../../../fixtures/ifc/connected-walls/building.ifc?raw";
 import { IfcAPI, IFCWALL } from "web-ifc";
 import {
-  WallEditError, createWall, planWallCreate, planWallRemove, planWallUpdate,
+  createIfcWallAdapter, WallEditError, createWall, planWallCreate, planWallRemove, planWallUpdate,
   readWall, removeWall, updateWall, type WallGeometry,
 } from "../src/index.js";
 
@@ -133,6 +134,25 @@ describe("updateWall", () => {
 describe("createWall / removeWall", () => {
   const fresh = "0TeldraNewWallAAAAAAA1";
   const input = { globalId: fresh, storeyGlobalId: STOREY, name: "New wall", geometry: geom({ start: [0, 8], end: [5, 8] }) };
+  it("replays wall edits in the shared project IFC snapshot stream", () => {
+    const editor = new IfcFurnitureEditor(bytes, {
+      walls:createIfcWallAdapter(api),
+      read(){ throw new Error("Unexpected furniture read"); },
+      write(){ throw new Error("Unexpected furniture write"); },
+    });
+    editor.editWall({kind:"create", ...input});
+    expect(editor.lastAffectedGlobalIds).toEqual([fresh]);
+    editor.editWall({kind:"update", globalId:fresh, geometry:{...input.geometry, height:3}});
+    expect(readWall(api, editor.bytes, fresh).height).toBeCloseTo(3);
+    editor.editWall({kind:"remove",globalId:fresh});
+    expect(wallGuids(editor.bytes)).not.toContain(fresh);
+    expect(editor.undo()).toBe(true);
+    expect(readWall(api, editor.bytes, fresh).height).toBeCloseTo(3);
+    editor.undo(); editor.undo();
+    expect(editor.bytes).toEqual(bytes);
+    editor.redo();
+    expect(readWall(api,editor.bytes,fresh).height).toBeCloseTo(input.geometry.height);
+  });
   it("creates a contained wall with the supplied GlobalId", () => {
     const result = createWall(api, bytes, input);
     expect(wallGuids(result)).toEqual([A, B, C, D, fresh].sort());

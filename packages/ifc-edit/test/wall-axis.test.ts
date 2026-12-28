@@ -4,7 +4,7 @@ import connected from "../../../fixtures/ifc/connected-walls/building.ifc?raw";
 import { IfcAPI, IFCWALL } from "web-ifc";
 import { IfcWallEditor } from "@teldra/application";
 import {
-  WallEditError, createIfcWallAdapter, createWall, readWall, updateWall, type WallGeometry,
+  WallEditError, createIfcWallAdapter, createWall, removeWall, readWall, updateWall, type WallGeometry,
 } from "../src/index.js";
 
 /**
@@ -166,6 +166,9 @@ describe("createWall", () => {
     const read = readWall(api, out, NEW);
     near(read.start, [1, 1]); near(read.end, [4, 5]);
     const moved = updateWall(api, out, NEW, geom({ start: [1, 1], end: [4, 9], thickness: 0.075 }));
+    const deleted = removeWall(api, moved, NEW);
+    expect(() => readWall(api, deleted, NEW)).toThrow();
+    expect(inspect(deleted, W3).layers).toEqual(inspect(bytes, W3).layers);
     near(inspect(moved, NEW).axis![1]!, [Math.hypot(3, 8), 0]);
   });
   it("creates a distinct layer set for a new thickness reusing the shared material", () => {

@@ -131,7 +131,7 @@ test("object categories say what is editable and where unfinished wall editing l
  const summary=page.getByTestId("object-categories");
  await expect(summary).toContainText("Furniture");
  await expect(summary).toContainText("editable");
- await expect(summary.getByTestId("object-category-wall")).toContainText("read-only");
+ await expect(summary.getByTestId("object-category-wall")).toContainText("editable when IFC dependencies allow");
  await summary.getByRole("button",{name:"Go to wall drafting",exact:true}).click();
  await expect(page.getByRole("button",{name:"Wall draft (2D)",exact:true})).toHaveAttribute("aria-pressed","true");
  await expect(summary).toContainText("#119");

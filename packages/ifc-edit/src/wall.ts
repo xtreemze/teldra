@@ -631,14 +631,29 @@ function planRemove(g: Graph, guid: string) {
   const parts = parseWall(g, guid);
   const wallId = parts.wall.expressID;
   let containmentId: number | null = null;
+  const associations: number[] = [];
   for (const r of g.referrers(wallId)) {
     const t = g.type(r);
     if (t === IFCRELVOIDSELEMENT) fail("hosted-opening", `Wall ${guid} hosts an opening; remove or re-host the opening first.`);
-    if (t === IFCRELCONTAINEDINSPATIALSTRUCTURE) { containmentId = r; continue; }
+    if (t === IFCRELASSOCIATESMATERIAL) {
+      // Only dispose this wall's own binding. A layer set may serve other walls.
+      const rel = g.line(r);
+      const usage = refId(rel.RelatingMaterial);
+      if (usage === null || g.type(usage) !== IFCMATERIALLAYERSETUSAGE ||
+          rel.RelatedObjects.length !== 1 || g.referrers(r).length ||
+          g.referrers(usage).some(other => other !== r))
+        return fail("shared-material", "The material binding cannot be removed independently.");
+      associations.push(r, usage);
+      continue;
+    }
+    if (t === IFCRELCONTAINEDINSPATIALSTRUCTURE) {
+      if (containmentId !== null) return fail("wall-referenced", "Multiple spatial containers reference this wall.");
+      containmentId = r; continue;
+    }
     fail("wall-referenced", `Wall ${guid} is referenced by another IFC relationship (type ${t}) and cannot be removed standalone.`);
   }
   assertEditable(g, parts);
-  return { parts, containmentId };
+  return { parts, containmentId, associations };
 }
 
 export function planWallRemove(api: IfcAPI, bytes: Uint8Array, globalId: string): WallChange[] {
@@ -652,7 +667,8 @@ export function planWallRemove(api: IfcAPI, bytes: Uint8Array, globalId: string)
 export function removeWall(api: IfcAPI, bytes: Uint8Array, globalId: string): Uint8Array {
   return model(api, bytes, (id, api) => {
     const g = graph(api, id);
-    const { parts, containmentId } = planRemove(g, globalId);
+    const { parts, containmentId, associations } = planRemove(g, globalId);
+    for (const e of associations) api.DeleteLine(id, e);
     if (containmentId !== null) {
       const rel = g.line(containmentId);
       const rest = (rel.RelatedElements as any[]).filter((r) => refId(r) !== parts.wall.expressID);
