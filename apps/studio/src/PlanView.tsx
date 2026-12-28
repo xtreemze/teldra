@@ -11,6 +11,8 @@ import {
   geometryOf, type SnapKind, type WallEndName,
 } from "./planEditing";
 import { axisDisplacement, hasTypedEntry, NO_ENTRY, parseTyped, polarTarget, type AxisConstraint, type TypedEntry } from "./planTyped";
+import { StudioIcon } from "./StudioIcon";
+import { inspectNetwork } from "./planNetwork";
 import "./PlanView.css";
 
 const WIDTH = 640;
@@ -32,13 +34,18 @@ type Drag =
  * source of truth); every edit is previewed with `editor.preview()` and committed with `editor.apply()` on
  * the host's shared `IfcWallEditor`, so 2D and 3D share one command history. Escape cancels a gesture.
  */
-export function PlanView(props: { host: PlanEditingHost; /** Optional reactive revision (e.g. controller.revision) so external edits refresh the plan. */ revision?: () => number }) {
+export function PlanView(props: { host: PlanEditingHost | { source: import("@teldra/projection").PlanSource }; /** Optional reactive revision (e.g. controller.revision) so external edits refresh the plan. */ revision?: () => number }) {
   const uid = `teldra-plan-${++instances}`;
-  const editor = () => props.host.wallEditor;
+  const editable = () => "wallEditor" in props.host;
+  const editingHost = () => {
+    if (!("wallEditor" in props.host)) throw new Error("Read-only IFC plan");
+    return props.host;
+  };
+  const editor = () => editingHost().wallEditor;
   const [version, setVersion] = createSignal(0);
   const refresh = () => setVersion((v) => v + 1);
-  const source = createMemo(() => { version(); props.revision?.(); return props.host.readPlanSource(editor().bytes); });
-  const storeys = () => props.host.storeys ?? source().storeys;
+  const source = createMemo(() => { version(); props.revision?.(); return "source" in props.host ? props.host.source : props.host.readPlanSource(editor().bytes); });
+  const storeys = () => (editable() && editingHost().storeys) || source().storeys;
   const [storeyChoice, setStoreyChoice] = createSignal<string | null>(null);
   const storey = createMemo(() => { const list = storeys(); return list.find((s) => s.globalId === storeyChoice()) ?? list[0] ?? null; });
   const [viewport, setViewport] = createSignal<PlanViewport | null>(null);
@@ -48,14 +55,14 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
   const basePlan = createMemo((): StoreyPlan | null => {
     const s = storey(), vp = viewport();
     if (!s || !vp) return null;
-    try { return projectStoreyPlan(source(), s.globalId, vp, { canonicalIdByGlobalId: props.host.canonicalIdByGlobalId?.() }); }
+    try { return projectStoreyPlan(source(), s.globalId, vp, { canonicalIdByGlobalId: editable() ? editingHost().canonicalIdByGlobalId?.() : undefined }); }
     catch { return null; }
   });
   const [preview, setPreview] = createSignal<readonly IfcWallChange[] | null>(null);
   const plan = createMemo(() => { const base = basePlan(), changes = preview(); return base && changes ? overlayWallChanges(base, changes) : base; });
 
   const [tool, setTool] = createSignal<"select" | "draw">("select");
-  const [info, setInfo] = createSignal("Select a wall, or choose Draw wall. Escape cancels the current gesture.");
+  const [info, setInfo] = createSignal(!editable() ? "Read-only IFC plan. Select a wall to inspect its connections." : "Select a wall, or choose Draw wall. Escape cancels the current gesture.");
   const [refusal, setRefusal] = createSignal<string | null>(null);
   const [gridEnabled, setGridEnabled] = createSignal(true);
   const [gridMetres, setGridMetres] = createSignal<number>(0.25);
@@ -80,10 +87,36 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
   let suppressNextClick = false;
 
   const [selected, setSelected] = createSignal<string | null>(null);
-  createEffect(() => setSelected(props.host.selection.get()));
-  const select = (id: string | null) => { setSelected(id); props.host.selection.set(id); };
+  createEffect(() => { if (editable()) setSelected(editingHost().selection.get()); });
+  const select = (id: string | null) => { setSelected(id); if (editable()) editingHost().selection.set(id); };
   const selectedWall = createMemo(() => basePlan()?.walls.find((w) => w.ifcGlobalId === selected()) ?? null);
   const displayedSelected = () => plan()?.walls.find((w) => w.ifcGlobalId === selected()) ?? null;
+
+  const [layers, setLayers] = createSignal(!editable());
+  const [spaces, setSpaces] = createSignal(true);
+  const [openings, setOpenings] = createSignal(true);
+  const [joints, setJoints] = createSignal(true);
+  const [trace, setTrace] = createSignal(false);
+  const [ends, setEnds] = createSignal(false);
+  const [reference, setReference] = createSignal("");
+  const references = createMemo(() => source().storeys.filter(s => s.globalId !== storey()?.globalId));
+  const underlay = createMemo(() => {
+    const vp = viewport(), id = reference();
+    if (!vp || !id || !references().some(s => s.globalId === id)) return [];
+    return projectStoreyPlan(source(), id, vp).walls;
+  });
+  const network = createMemo(() => inspectNetwork(plan()?.walls ?? [], selected()));
+  const nextFree = () => {
+    const free = network().free;
+    const index = free.findLastIndex(p => p.wall.ifcGlobalId === selected());
+    const next = free[(index + 1) % free.length];
+    if (!next) return;
+    cancelGesture();
+    setTool("select");
+    setEnds(true);
+    select(next.wall.ifcGlobalId);
+    setInfo(next.wall.name + " · Unlinked " + free.filter(p => p.wall === next.wall).map(p => p.end).join(" and "));
+  };
 
   const history = () => { version(); props.revision?.(); return editor().history; };
   const toCanonical = (event: { clientX: number; clientY: number }): PlanPoint => {
@@ -106,7 +139,7 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
     const connected = outcome.changes.filter((c) => c.cause === "connected").length;
     setInfo(`${done}${connected ? ` ${connected} connected wall${connected === 1 ? "" : "s"} followed.` : ""} Undo restores the previous IFC.`);
     refresh();
-    props.host.onCommitted();
+    editingHost().onCommitted();
     return true;
   };
   const cancelGesture = (): boolean => {
@@ -310,30 +343,36 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
       }} />
   </label>;
 
-  const undo = () => { if (editor().undo()) { setPreview(null); setRefusal(null); setInfo("Undid the last IFC wall edit."); refresh(); props.host.onCommitted(); } };
-  const redo = () => { if (editor().redo()) { setPreview(null); setRefusal(null); setInfo("Redid the IFC wall edit."); refresh(); props.host.onCommitted(); } };
+  const undo = () => { if (editor().undo()) { setPreview(null); setRefusal(null); setInfo("Undid the last IFC wall edit."); refresh(); editingHost().onCommitted(); } };
+  const redo = () => { if (editor().redo()) { setPreview(null); setRefusal(null); setInfo("Redid the IFC wall edit."); refresh(); editingHost().onCommitted(); } };
 
   const centroid = (ring: readonly PlanPoint[]): PlanPoint => [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length];
   const gridStep = () => gridMetres() * (viewport()?.pixelsPerMetre ?? 32);
   const wallLabel = (wall: PlanWall) => `${wall.name}, ${fmt(wall.length)} m long, ${fmt(wall.thickness)} m thick${wall.hostsOpenings ? ", hosts an opening" : ""}`;
 
-  return <section class="teldra-plan-view" aria-label="Storey plan editor" onKeyDown={(event) => {
-    if ((event.key === "Delete" || event.key === "Backspace") && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) && selectedWall()) { event.preventDefault(); deleteSelected(); }
+  return <section class="teldra-plan-view" aria-label={editable() ? "Storey plan editor" : "IFC floor plan"} onKeyDown={(event) => {
+    if (editable() && (event.key === "Delete" || event.key === "Backspace") && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) && selectedWall()) { event.preventDefault(); deleteSelected(); }
   }}>
     <ui-toolbar class="teldra-plan-view__toolbar" aria-label="Plan editing tools">
+      <Show when={editable()}>
       <ui-toolbar-button><button type="button" aria-pressed={tool() === "select"} onClick={() => { cancelGesture(); setTool("select"); }}>Select</button></ui-toolbar-button>
       <ui-toolbar-button><button type="button" aria-pressed={tool() === "draw"} onClick={() => { setTool("draw"); setInfo("Click the wall start point."); }}>Draw wall</button></ui-toolbar-button>
       <ui-toolbar-button focusable-when-disabled="false" disabled={!selectedWall()}><button type="button" onClick={deleteSelected}>Delete wall</button></ui-toolbar-button>
       <ui-toolbar-button focusable-when-disabled="false" disabled={!history().canUndo}><button type="button" onClick={undo}>Undo</button></ui-toolbar-button>
       <ui-toolbar-button focusable-when-disabled="false" disabled={!history().canRedo}><button type="button" onClick={redo}>Redo</button></ui-toolbar-button>
+      </Show>
       <ui-toolbar-button><button type="button" onClick={fit}>Fit</button></ui-toolbar-button>
+      <ui-toolbar-button><button type="button" aria-expanded={layers()} aria-controls={uid + "-layers"} onClick={() => setLayers(!layers())}>
+        <StudioIcon name="layers" size={16} /> Layers
+      </button></ui-toolbar-button>
       <Show when={storeys().length > 0}>
         <label>Storey
-          <select value={storey()?.globalId ?? ""} onChange={(event) => { cancelGesture(); select(null); setStoreyChoice(event.currentTarget.value); }}>
+          <select value={storey()?.globalId ?? ""} onChange={(event) => { cancelGesture(); select(null); setReference(""); setStoreyChoice(event.currentTarget.value); }}>
             <For each={storeys()}>{(s) => <option value={s.globalId}>{s.name}</option>}</For>
           </select>
         </label>
       </Show>
+      <Show when={editable()}>
       <label><input type="checkbox" checked={gridEnabled()} onChange={(event) => setGridEnabled(event.currentTarget.checked)} /> Grid snap</label>
       <label>Grid size
         <select value={String(gridMetres())} onChange={(event) => setGridMetres(Number(event.currentTarget.value))}>
@@ -346,6 +385,7 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
         </select>
       </label>
       <output data-testid="plan-history">{history().undoDepth} undo / {history().redoDepth} redo</output>
+      </Show>
     </ui-toolbar>
     <Show when={tool() === "draw"}>
       <div class="teldra-plan-view__draw-defaults" role="group" aria-label="New wall dimensions">
@@ -354,6 +394,7 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
       </div>
     </Show>
     <Show when={plan()} fallback={<p class="teldra-plan-view__empty">This model has no storey to plan.</p>}>{(current) =>
+      <div class="teldra-plan-view__workspace" data-open={layers() ? "yes" : "no"}>
       <svg ref={svg} class="teldra-plan-view__canvas" data-tool={tool()} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width={WIDTH} height={HEIGHT}
         role="group" aria-label={`Plan of ${current().storey.name}. Units are metres.`}
         onPointerDown={pointerDownCanvas} onPointerMove={pointerMoveCanvas}
@@ -369,30 +410,41 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
         </defs>
         <rect width={WIDTH} height={HEIGHT} class="teldra-plan-view__background" />
         <Show when={gridEnabled() && gridStep() >= 6}><rect width={WIDTH} height={HEIGHT} fill={`url(#${uid}-grid)`} pointer-events="none" /></Show>
-        <For each={current().spaces}>{(space) => <g class="teldra-plan-view__space" data-ifc-global-id={space.ifcGlobalId} pointer-events="none">
+        <g class="teldra-plan-view__reference" pointer-events="none" aria-hidden="true">
+          <For each={underlay()}>{wall => <polygon points={points(wall.planOutline)} />}</For>
+        </g>
+        <For each={spaces() ? current().spaces : []}>{(space) => <g class="teldra-plan-view__space" data-ifc-global-id={space.ifcGlobalId} pointer-events="none">
           <polygon points={points(space.planFootprint)} />
           <text x={centroid(space.planFootprint)[0]} y={centroid(space.planFootprint)[1]} text-anchor="middle">{space.name}</text>
         </g>}</For>
         <For each={current().walls}>{(wall) => <g class="teldra-plan-view__wall" role="button" tabindex="0"
           data-testid={`plan-wall-${wall.ifcGlobalId}`} data-ifc-global-id={wall.ifcGlobalId} data-canonical-id={wall.canonicalId ?? undefined}
+          data-connected={trace() && network().connected.has(wall.ifcGlobalId) ? "yes" : "no"}
           data-selected={wall.ifcGlobalId === selected() ? "true" : "false"} data-preview={wall.preview ? "true" : "false"} data-hosted={wall.hostsOpenings ? "true" : "false"}
           aria-label={wallLabel(wall)} aria-pressed={wall.ifcGlobalId === selected()}
-          onPointerDown={(event) => beginWallDrag(wall, event)}
+          onPointerDown={(event) => {
+            if (editable()) beginWallDrag(wall, event);
+            else { event.stopPropagation(); select(wall.ifcGlobalId); setInfo(wallLabel(wall)); }
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(wall.ifcGlobalId); setInfo(`Selected ${wall.name}.`); }
-            else if (wall.ifcGlobalId === selected() && !wall.preview) arrow(event, wall, "wall");
+            else if (editable() && wall.ifcGlobalId === selected() && !wall.preview) arrow(event, wall, "wall");
           }}>
           <polygon points={points(wall.planOutline)} />
           <line x1={wall.planStart[0]} y1={wall.planStart[1]} x2={wall.planEnd[0]} y2={wall.planEnd[1]} />
         </g>}</For>
-        <For each={current().openings}>{(opening) => <polygon class="teldra-plan-view__opening" points={points(opening.planFootprint)}
+        <For each={openings() ? current().openings : []}>{(opening) => <polygon class="teldra-plan-view__opening" points={points(opening.planFootprint)}
           data-ifc-global-id={opening.ifcGlobalId} data-opening-kind={opening.openingKind} pointer-events="none" />}</For>
-        <For each={current().walls}>{(wall) => <For each={wall.connections}>{(link) => {
+        <For each={joints() ? current().walls : []}>{(wall) => <For each={wall.connections}>{(link) => {
           const at = link.end === "start" ? wall.planStart : wall.planEnd;
           return <circle class="teldra-plan-view__joint" r="4" cx={at[0]} cy={at[1]} data-joint={`${wall.ifcGlobalId}:${link.end}`} pointer-events="none" />;
         }}</For>}</For>
+        <For each={ends() ? network().free : []}>{({wall, end}) => {
+          const at = end === "start" ? wall.planStart : wall.planEnd;
+          return <circle class="teldra-plan-view__free" pointer-events="none" r="10" cx={at[0]} cy={at[1]} />;
+        }}</For>
         <Show when={displayedSelected()}>{(wall) => <>
-          <For each={["start", "end"] as const}>{(end) => {
+          <For each={editable() ? (["start", "end"] as const) : []}>{(end) => {
             const pos = () => (end === "start" ? wall().planStart : wall().planEnd);
             return <circle class="teldra-plan-view__handle" role="button" tabindex="0" r="7" cx={pos()[0]} cy={pos()[1]}
               data-testid={`plan-handle-${end}`} aria-label={`${wall().name} ${end} point. Drag or use arrow keys.`}
@@ -421,6 +473,29 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
             </g>; })()}
         </Show>
       </svg>
+      <aside class="teldra-plan-view__layers" id={uid + "-layers"} aria-label="Plan layers" hidden={!layers()}>
+        <strong>Plan layers</strong>
+        <label><input type="checkbox" checked={spaces()} onChange={e => setSpaces(e.currentTarget.checked)} /> Spaces ({current().spaces.length})</label>
+        <label><input type="checkbox" checked={openings()} onChange={e => setOpenings(e.currentTarget.checked)} /> Openings ({current().openings.length})</label>
+        <label><input type="checkbox" checked={joints()} onChange={e => setJoints(e.currentTarget.checked)} /> Wall joints</label>
+        <Show when={references().length}>
+          <label>Reference floor
+            <select value={reference()} onChange={e => setReference(e.currentTarget.value)}>
+              <option value="">None</option>
+              <For each={references()}>{s => <option value={s.globalId}>{s.name}</option>}</For>
+            </select>
+          </label>
+        </Show>
+        <strong>Wall network</strong>
+        <label><input type="checkbox" checked={trace()} onChange={e => setTrace(e.currentTarget.checked)} /> Trace selection</label>
+        <Show when={trace()}>
+          <span aria-live="polite">{network().connected.size ? network().connected.size + (network().connected.size === 1 ? " wall · " : " walls · ") + fmt(network().metres) + " m" : "Select a wall to trace joins."}</span>
+        </Show>
+        <label><input type="checkbox" checked={ends()} onChange={e => setEnds(e.currentTarget.checked)} /> Unlinked ends ({network().free.length})</label>
+        <button type="button" disabled={!network().free.length || !!draftStart() || !!dragging()} onClick={nextFree}>Next unlinked wall</button>
+        <small>Only IFC joins on this floor count. Free ends may be intentional.</small>
+      </aside>
+      </div>
     }</Show>
     <Show when={dragging() !== null || draftStart() !== null}>
       <p class="teldra-plan-view__hud" data-testid="plan-numeric-hud" aria-live="polite">
@@ -433,7 +508,7 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
     <p class="teldra-plan-view__message" role="status" data-testid="plan-message">{info()}</p>
     <Show when={refusal()}><p class="teldra-plan-view__refusal" role="alert" data-testid="plan-refusal">{refusal()}</p></Show>
     <Show when={source().unreadable?.length}><p class="teldra-plan-view__message">{source().unreadable!.length} IFC element(s) could not be drawn (unsupported geometry) and are not editable here.</p></Show>
-    <Show when={selectedWall()}>{(wall) => <form class="teldra-plan-view__numeric" aria-label={`Dimensions of ${wall().name}`} onSubmit={(event) => event.preventDefault()}>
+    <Show when={editable() && selectedWall()}>{(wall) => <form class="teldra-plan-view__numeric" aria-label={`Dimensions of ${wall().name}`} onSubmit={(event) => event.preventDefault()}>
       <h4>{wall().name} <small>{wall().ifcGlobalId}</small></h4>
       <Show when={wall().hostsOpenings}><p class="teldra-plan-view__hosted">This wall hosts a door or window opening. Edits are refused until opening re-hosting is supported.</p></Show>
       <NumberField wall={wall()} field="length" label="Length (m)" />

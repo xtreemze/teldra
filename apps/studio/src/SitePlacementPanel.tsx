@@ -108,8 +108,14 @@ export function SitePlacementPanel(props: SitePlacementPanelProps) {
     return d && footprint && footprint.length >= 3 ? ifcFootprintOverlay(footprint, d) : undefined;
   });
 
-  const refit = (list: readonly BuildingFootprintCandidate[]) => {
+  const [isolated, setIsolated] = createSignal(false);
+  const visibleBuildings = createMemo(() => {
+    const building = selected();
+    return isolated() && building ? [building] : candidates();
+  });
+  const refit = (list: readonly BuildingFootprintCandidate[], includeOverlay = false) => {
     const points = list.flatMap((c) => c.outer);
+    if (includeOverlay) points.push(...(overlay() ?? []));
     if (points.length > 0) setView(fitMapView(points, MAP, 24, basemap()?.maxZoom ?? 19));
   };
 
@@ -126,6 +132,7 @@ export function SitePlacementPanel(props: SitePlacementPanelProps) {
       const result = await props.loadCandidates(query);
       setCandidates(result.candidates);
       setAttribution(result.attribution);
+      setIsolated(false);
       setSelectedId(undefined);
       setAlignment(undefined);
       refit(result.candidates);
@@ -146,6 +153,7 @@ export function SitePlacementPanel(props: SitePlacementPanelProps) {
   function select(candidate: BuildingFootprintCandidate) {
     setError("");
     setSelectedId(candidate.id);
+    if (isolated()) refit([candidate]);
     const footprint = props.ifcFootprint;
     if (!footprint || footprint.length < 3) {
       setAlignment(undefined);
@@ -155,6 +163,7 @@ export function SitePlacementPanel(props: SitePlacementPanelProps) {
       const result = alignFootprintToCandidate(footprint, candidate);
       setAlignment(result);
       applyHypothesis(candidate, result);
+      if (isolated()) refit([candidate], true);
     } catch (e) {
       setAlignment(undefined);
       setError(e instanceof Error ? e.message : String(e));
@@ -244,6 +253,12 @@ export function SitePlacementPanel(props: SitePlacementPanelProps) {
             </label>
             <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1)}>+</button>
             <button type="button" aria-label="Zoom out" onClick={() => zoomBy(-1)}>−</button>
+            <Show when={selected()}>
+              <button type="button" onClick={() => {
+                setIsolated(!isolated());
+                refit(visibleBuildings(), true);
+              }}>{isolated() ? "Show neighbourhood" : "Isolate building"}</button>
+            </Show>
           </div>
           <div class="teldra-site-placement__map-frame">
             <svg
@@ -266,7 +281,7 @@ export function SitePlacementPanel(props: SitePlacementPanelProps) {
                         </For>
                       )}
                     </Show>
-                    <For each={candidates()}>
+                    <For each={visibleBuildings()}>
                       {(c) => (
                         <polygon
                           class="teldra-site-placement__candidate"

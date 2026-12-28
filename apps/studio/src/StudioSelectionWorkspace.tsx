@@ -1,3 +1,4 @@
+import { ProjectPlanReview } from "./ProjectPlanReview";
 import "@ui-sdk/web/input";
 import "@ui-sdk/web/toolbar";
 import { resolveSceneSelection } from "./resolve-scene-selection.js";
@@ -32,6 +33,7 @@ import "./TransformToolbar.css";
 
 export interface StudioSelectionWorkspaceProps {
   readonly controller: StudioProjectController;
+  readonly readFloorPlan?: (() => Promise<import("@teldra/projection").PlanSource>) | undefined;
   readonly saveMode?: "direct" | "download" | undefined;
   readonly manifest: unknown;
   readonly glbUrl: string;
@@ -866,6 +868,7 @@ export function StudioSelectionWorkspace(
           </ui-toolbar>
           <Show when={wallDraftOpen()}>
             <div id="teldra-wall-draft-panel" class="teldra-studio-selection-workspace__wall-draft">
+              <Show when={props.readFloorPlan}>{read => <ProjectPlanReview read={read()} />}</Show>
               <WallPlanDraft currentRevision={() => props.controller.revision} selectedWallGlobalId={() => selectedBuildingRef()?.kind === "wall" ? selectedBuildingRef()!.ifcGlobalId : null} />
             </div>
           </Show>

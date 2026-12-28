@@ -1,3 +1,4 @@
+import { ProjectPlanReview } from "./ProjectPlanReview";
 import { Show, createEffect, createSignal } from "solid-js";
 import type { LocalPoint } from "@teldra/application";
 import { StudioIcon } from "./StudioIcon";
@@ -7,6 +8,7 @@ import "./StudioSiteDialog.css";
 
 export interface StudioSiteDialogProps {
   readonly controller: StudioProjectController;
+  readonly readFloorPlan?: (() => Promise<import("@teldra/projection").PlanSource>) | undefined;
   readonly open: boolean;
   readonly onClose: () => void;
   readonly readFootprint?: () => Promise<readonly LocalPoint[] | undefined>;
@@ -46,6 +48,7 @@ export function StudioSiteDialog(props: StudioSiteDialogProps) {
         </button>
       </div>
       <Show when={opened()}>
+        <Show when={props.readFloorPlan}>{read => <ProjectPlanReview read={read()} />}</Show>
         <StudioSitePanel
           controller={props.controller}
           version={opens}

@@ -130,3 +130,17 @@ test("Site panel is usable in the compact layout", async ({ page }, testInfo) =>
   await expect(site(page)).toBeHidden();
   expect(overpassRequests).toHaveLength(0);
 });
+
+test("site plan reads the opened IFC without enabling wall mutations", async ({page}, testInfo) => {
+  const { archive, overpassRequests } = await setup(page, testInfo);
+  await page.goto("./");
+  await openArchive(page, archive);
+  await page.getByRole("button", { name: "Site", exact: true }).click();
+  await site(page).getByText("Inspect floor plans").click();
+  await expect(site(page).locator(".teldra-plan-view__wall")).toHaveCount(4);
+  await site(page).getByLabel("Trace selection").check();
+  await site(page).locator(".teldra-plan-view__wall").first().press("Enter");
+  await expect(site(page).locator('[data-connected="yes"]').first()).toBeVisible();
+  await expect(site(page).getByRole("button", {name: "Delete wall"})).toHaveCount(0);
+  expect(overpassRequests).toHaveLength(0);
+});

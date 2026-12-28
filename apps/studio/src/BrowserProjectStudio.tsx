@@ -245,6 +245,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
                   {(controller) => (
                     <StudioSiteDialog
                       controller={controller}
+                      readFloorPlan={ready().readFloorPlan}
                       open={siteOpen()}
                       onClose={() => { setSiteOpen(false); setSiteVersion((n) => n + 1); }}
                       {...(ready().readSiteFootprint ? { readFootprint: () => ready().readSiteFootprint!() } : {})}
@@ -282,6 +283,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
                 >
                   {(scene) => (
                     <StudioSelectionWorkspace
+                      readFloorPlan={ready().readFloorPlan}
                       controller={ready().controller}
                       saveMode={ready().saveMode}
                       externalVersion={siteVersion}

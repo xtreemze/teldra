@@ -9,7 +9,13 @@ import goldenHome from "../../../fixtures/projects/golden-home/building.ifc?raw"
 import { PlanView } from "./PlanView";
 import type { PlanEditingHost } from "./PlanEditingHost";
 
-const fixtures = { "connected-walls": connectedWalls, "golden-home": goldenHome } as const;
+// Move wall C into a second spatial container to test the reference layer with real IFC reads.
+const twoFloors = connectedWalls
+  .replace("#14,(#17)", "#14,(#17,#901)")
+  .replace("(#40,#57,#74,#91),#17);", `(#40,#57,#91),#17);
+#901=IFCBUILDINGSTOREY('0TeldraStoreyBBBBBBBB1',$,'Upper',$,$,#23,$,$,$,3.);
+#902=IFCRELCONTAINEDINSPATIALSTRUCTURE('0TeldraContainmentBBB1',$,$,$,(#74),#901);`);
+const fixtures = { "two-floors": twoFloors, "connected-walls": connectedWalls, "golden-home": goldenHome } as const;
 const WALL_B = "0TeldraWallBBBBBBBBBB1";
 let apiPromise: Promise<IfcAPI> | undefined;
 const loadApi = () => apiPromise ??= (async () => { const api = new IfcAPI(); await api.Init(() => wasmUrl, true); return api; })();
@@ -36,7 +42,7 @@ function Ready(props: { api: IfcAPI; editor: IfcWallEditor; fixture: keyof typeo
     onCommitted: () => setCommits((n) => n + 1),
   };
   const canonicalB = () => { commits(); return props.fixture === "connected-walls" ? props.editor.read(WALL_B).start.map((v) => Math.round(v * 1000) / 1000).join(",") : "n/a"; };
-  return <div style={{ width: "680px", padding: "1rem", background: "#19242b", color: "#f2f6f9" }}>
+  return <div style={{ width: "100%", "max-width": "940px", "box-sizing": "border-box", padding: "1rem", background: "#19242b", color: "#f2f6f9" }}>
     <output data-testid="commit-count">{commits()}</output>
     <output data-testid="selected-wall">{selection() ?? "none"}</output>
     <output data-testid="canonical-b-start">{canonicalB()}</output>
@@ -57,3 +63,5 @@ type Story = StoryObj<typeof meta>;
 export const ConnectedWalls: Story = {};
 /** Imported SH3D BIM: space footprint, a hosted door opening outline, and a locked (hosted) wall. */
 export const GoldenHome: Story = { args: { fixture: "golden-home" } };
+
+export const ReferenceFloor: Story = { args: { fixture: "two-floors" } };

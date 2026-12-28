@@ -191,3 +191,34 @@ test("plan view has no accessibility violations with a selection", async ({ page
     .disableRules(["landmark-one-main", "page-has-heading-one"]).analyze();
   expect(golden.violations).toEqual([]);
 });
+
+for (const width of [390, 1024]) {
+  test(`inspect joined walls without changing IFC at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openStory(page, "connected");
+    await wall(page, A).click();
+    await page.getByRole("button", { name: "Layers" }).click();
+    await page.getByLabel("Trace selection").check();
+    await expect(wall(page, B)).toHaveAttribute("data-connected", "yes");
+    await expect(wall(page, C)).toHaveAttribute("data-connected", "no");
+    await page.getByRole("button", { name: "Next unlinked wall" }).click();
+    await expect(page.getByTestId("selected-wall")).toHaveText(B);
+    await expect(page.locator(".teldra-plan-view__free")).toHaveCount(6);
+    await expect(page.getByTestId("commit-count")).toHaveText("0");
+    await expect(page.getByTestId("plan-history")).toHaveText("0 undo / 0 redo");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
+test("reference walls stay outside selection, network and history", async ({page}) => {
+  await openStory(page, "reference-floor");
+  await page.getByRole("button", { name: "Layers" }).click();
+  await page.getByLabel("Reference floor").selectOption({label: "Upper"});
+  await expect(page.locator(".teldra-plan-view__reference polygon")).toHaveCount(1);
+  await expect(wall(page, C)).toHaveCount(0);
+  await expect(page.getByLabel("Unlinked ends (4)")).toBeVisible();
+  await page.getByRole("combobox", {name: "Storey"}).selectOption({label: "Upper"});
+  await expect(page.locator(".teldra-plan-view__reference polygon")).toHaveCount(0);
+  await expect(wall(page, C)).toBeVisible();
+  await expect(page.getByTestId("commit-count")).toHaveText("0");
+});

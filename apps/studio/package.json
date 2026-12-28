@@ -29,24 +29,24 @@
     "@teldra/ui-core": "workspace:*",
     "@ui-sdk/core": "0.1.0-beta.26",
     "@ui-sdk/web": "0.1.0-beta.26",
-    "solid-js": "1.9.15",
+    "solid-js": "1.9.16",
     "@teldra/home-assistant": "workspace:*",
     "@teldra/live-state": "workspace:*",
     "@teldra/scene-manifest": "workspace:*",
     "@teldra/control-policy": "workspace:*",
     "@teldra/ifc-edit": "workspace:*",
     "@teldra/osm-overpass": "workspace:*",
-    "web-ifc": "0.0.78"
+    "web-ifc": "0.0.81"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.13.0",
-    "@playwright/test": "1.63.0",
-    "@storybook/addon-a11y": "10.6.0",
-    "@storybook/addon-docs": "10.6.0",
-    "storybook": "10.6.0",
-    "storybook-solidjs-vite": "10.7.2",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@storybook/addon-a11y": "11.1.0",
+    "@storybook/addon-docs": "11.1.0",
+    "storybook": "11.1.0",
+    "storybook-solidjs-vite": "11.0.3",
     "vite": "catalog:",
-    "vite-plugin-solid": "2.11.14",
+    "vite-plugin-solid": "2.11.17",
     "vite-plus": "catalog:"
   },
   "nx": {

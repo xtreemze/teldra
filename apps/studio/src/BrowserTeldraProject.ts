@@ -93,6 +93,8 @@ export interface BrowserStudioProject {
   readonly importDiagnostics?: readonly DiagnosticEvent[];
   /** Regenerate a separate validated archive copy; never changes the loaded project. */
   rebakeSavedSceneCopy?(): Promise<Uint8Array>;
+  /** Architectural projection from the opened archive, loaded on demand. */
+  readFloorPlan?(): Promise<import("@teldra/projection").PlanSource>;
   /** Read-only building footprint (IFC metres) derived from the canonical IFC; `undefined` when none can be derived. */
   readSiteFootprint?(): Promise<readonly LocalPoint[] | undefined>;
   close(): Promise<void>;
@@ -651,7 +653,13 @@ export async function openBrowserTeldraProject(
       saveMode: handle.saveMode ?? "direct",
       projectKey: storage.projectKey,
       controller,
-      ...(buildingEntry ? { readSiteFootprint: () => readIfcSiteFootprint(buildingEntry.bytes) } : {}),
+      ...(buildingEntry ? {
+        readFloorPlan: async () => {
+          const { api, edit } = await loadRuntime();
+          return edit.readPlanSource(api, buildingEntry.bytes);
+        },
+        readSiteFootprint: () => readIfcSiteFootprint(buildingEntry.bytes),
+      } : {}),
       ...(sceneResource === null ? {} : { scene: sceneResource.scene }),
       ...importDiagnosticsOf(storage.archive, storage.projectKey),
       ...(sceneResource === null ? {} : {

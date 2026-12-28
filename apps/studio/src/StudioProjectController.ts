@@ -99,13 +99,13 @@ export class StudioProjectController {
     return this.#selectedCanonicalId;
   }
 
-  get selectedDevice() {
+  get selectedDevice(): TwinProject["devices"][number] | undefined {
     const selectedId = this.#selectedCanonicalId;
     if (selectedId === null) return undefined;
     return this.#editor.twin.devices.find((device) => device.id === selectedId);
   }
 
-  get selectedBuildingRef() {
+  get selectedBuildingRef(): TwinProject["building"]["refs"][number] | undefined {
     const selectedId = this.#selectedCanonicalId;
     if (selectedId === null) return undefined;
     return this.#editor.twin.building.refs.find((ref) => ref.id === selectedId);

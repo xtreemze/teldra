@@ -96,6 +96,7 @@
 }
 
 .teldra-site-placement__map-tools {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 0.5rem;
