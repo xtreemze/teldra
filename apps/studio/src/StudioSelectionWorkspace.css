@@ -61,6 +61,14 @@
 .teldra-studio-selection-workspace__scene-panel { position: absolute; z-index: 9; top: 8rem; right: .85rem; width: 18rem; max-height: calc(100% - 13rem); overflow: auto; pointer-events: auto; background: #17212df2 !important; border-radius: .4rem; }
 .teldra-studio-selection-workspace__properties { position: absolute; z-index: 9; top: 8rem; right: .85rem; width: 18rem; max-height: calc(100% - 13rem); overflow: auto; pointer-events: auto; display: grid; gap: .6rem; padding: 0; background: #17212df5; border-radius: .4rem; }
 .teldra-studio-selection-workspace__properties > section { padding: .65rem; border: 1px solid #425868; border-radius: .4rem; }
+.teldra-studio-selection-workspace__inspector-title {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .teldra-studio-selection-workspace__properties h2 { font-size: .9rem; }
 .teldra-studio-selection-workspace__properties[hidden], .teldra-studio-selection-workspace__scene-panel[hidden] { display: none; }
 .teldra-studio-selection-workspace__selection > p:has([data-testid="workspace-selected-canonical-id"]) { display: none; }

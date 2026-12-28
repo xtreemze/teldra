@@ -906,6 +906,7 @@ export function StudioSelectionWorkspace(
 
         <div id="teldra-object-panel" class="teldra-studio-selection-workspace__properties" hidden={!inspectorOpen()}
           data-mobile-detent={inspectorDetent()}>
+        <h2 class="teldra-studio-selection-workspace__inspector-title">Inspector</h2>
         <MobileSheetHandle label="Inspector" detent={inspectorDetent()}
           onDetentChange={next => setMobileDetent("inspector", next)} onClose={() => closeMobileSheet("inspector")} />
         <Show when={FURNITURE_KINDS.includes(selectedBuildingRef()?.kind ?? "") && selectedBuildingRef()}>{(ref) => <>
