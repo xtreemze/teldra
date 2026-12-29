@@ -8,6 +8,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { planSceneRegeneration, SceneRegenerationCoordinator, type ElementMesh, type SceneNodeRecord } from "@teldra/projection";
 import { createMeshBatch } from "../src/mesh-batching";
 import { applySceneMeshUpdate, type SceneMeshUpdateContext } from "../src/scene-mesh-update";
+import { finishOverrides } from "../src/finish-overrides";
 import { SceneLayers } from "../src/view-controls";
 import type { TwinRenderIdentity } from "../src/identity";
 import type { MeshBatch } from "../src/mesh-batching";
@@ -83,6 +84,27 @@ describe("applySceneMeshUpdate (Babylon adapter)", () => {
     expect(ctx.layers.list().find((l) => l.id === "category:Walls")?.meshParts).toBe(3);
     expect(ctx.physicalMeshes).toHaveLength(3);
     expect(ctx.physicalMeshes).toContain(next);
+  });
+  it("regenerates a wall using its source material while retiring the temporary finish", () => {
+    const id = `wall:${A}`;
+    const old = ctx.meshesByCanonicalId.get(id)![0]!;
+    const finishes = finishOverrides(scene, ctx.meshesByCanonicalId);
+    finishes.apply(id, {
+      base: [0.8, 0.4, 0.2], emission: [0, 0, 0], metallic: 0.8, roughness: 0.2,
+      layers: finishes.preset("Brass"),
+    });
+    const preview = old.material;
+    expect(preview).not.toBe(materials[A]);
+
+    const updateContext = {
+      ...ctx,
+      sourceMaterial: (mesh: AbstractMesh) => finishes.sourceMaterial(ctx.identityByMesh.get(mesh)?.canonicalId, mesh),
+    };
+    expect(applySceneMeshUpdate(updateContext, plan([A], { [A]: wall(A, 5) }))).toEqual({ ok: true });
+    finishes.reset(id);
+    expect(ctx.meshesByCanonicalId.get(id)?.[0]?.material).toBe(materials[A]);
+    expect(scene.materials).toContain(materials[A]);
+    expect(scene.materials).not.toContain(preview);
   });
   it("adds a new element with a neutral IFC-coloured material and removes a deleted one (and its empty bookkeeping)", () => {
     const removed = ctx.meshByNodeKey.get(`ifc:${C}:body`)!;

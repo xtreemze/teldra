@@ -1,5 +1,6 @@
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { finishOverrides } from "./finish-overrides.js";
 import { Camera } from "@babylonjs/core/Cameras/camera";
 import { cameraState, orientCamera, syncProjection, zoomCamera, panCamera, fitCamera, syncCameraDepth, isMeshInteractable, stopCameraMotion, OneShotLoad, SceneLayers, type ViewState, type ViewDirection, type ViewProjection } from "./view-controls.js";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
@@ -83,6 +84,7 @@ export interface BabylonTwinRuntime {
    * previous scene is untouched. `revision` is the canonical IFC revision the update reflects.
    */
   applySceneMeshUpdate(update: SceneMeshUpdate, revision: number): SceneMeshApplyResult;
+  readonly finishes?: ReturnType<typeof finishOverrides>;
   /** Canonical IFC revision of the last applied mesh update, or null if the loaded GLB is unpatched. */
   sceneMeshRevision(): number | null;
   /** Exact indexed triangle extents in the original IFC local axes. */
@@ -209,6 +211,7 @@ export async function createBabylonTwinRuntime(
   const batchByPart = new Map<AbstractMesh, MeshBatch>();
   const furniture = new FurnitureGizmoBridge(scene, Matrix.FromArray(manifest.scene.canonicalToScene),
     id => meshesByCanonicalId.get(id) ?? []);
+  const finishes=finishOverrides(scene,meshesByCanonicalId);
   let sceneMeshRevision: number | null = null;
   let projectedPlacementIds = new Set<string>();
   let committedPlacements: readonly ScenePlacement[] = [];
@@ -514,6 +517,7 @@ export async function createBabylonTwinRuntime(
       const context: SceneMeshUpdateContext = {
         scene, manifestByNodeKey, identityByMesh, meshByNodeKey, meshesByCanonicalId, batchByPart, batchesByMesh,
         sourceHiddenMeshes, layers, renderMeshes, physicalMeshes,
+        sourceMaterial: mesh => finishes.sourceMaterial(identityByMesh.get(mesh)?.canonicalId, mesh),
       };
       const touched = new Map<string, AbstractMesh[]>();
       for (const element of [...update.replace, ...update.remove])
@@ -521,7 +525,7 @@ export async function createBabylonTwinRuntime(
       const result = applySceneMeshUpdate(context, update);
       if (result.ok) {
         // Regenerated meshes already carry canonical IFC truth: no projected placement delta may survive on them.
-        for (const [id, olds] of touched) furniture.invalidate(id, olds);
+        for (const [id, olds] of touched) { finishes.reset(id); furniture.invalidate(id, olds); }
         if (touched.size) {
           for (const id of touched.keys()) projectedPlacementIds.delete(id);
           committedPlacements = committedPlacements.filter((placement) => !touched.has(placement.canonicalId));
@@ -531,6 +535,7 @@ export async function createBabylonTwinRuntime(
       }
       return result;
     },
+    finishes,
     sceneMeshRevision: () => sceneMeshRevision,
     applyScenePlacements(placements) {
       for (const placement of placements) {
@@ -1060,6 +1065,7 @@ export async function createBabylonTwinRuntime(
       viewListeners.clear();
       tabIndexObserver.disconnect();
       releaseBlenderPointer?.();
+      finishes.dispose();
       furniture.dispose();
       selectionOutline.dispose();
       floorInspector.restore();

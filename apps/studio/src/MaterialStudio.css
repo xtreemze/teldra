@@ -1,0 +1,38 @@
+.finish-studio {
+	padding: 0.65rem;
+	border: 1px solid currentColor;
+	border-radius: 0.5rem;
+	min-width: 0;
+}
+.finish-studio summary {
+	cursor: pointer;
+	font-weight: 600;
+	line-height: 2.75rem;
+}
+.finish-studio label {
+	display: grid;
+	grid-template-columns: minmax(5rem, 1fr) minmax(4rem, 1.3fr) auto;
+	gap: 0.3rem;
+	align-items: center;
+	min-height: 44px;
+}
+.finish-studio input,
+.finish-studio select {
+	min-width: 0;
+	width: 100%;
+	margin: 0;
+}
+.finish-studio :is(select, input[type="file"]) {
+	grid-column: 2 / -1;
+}
+.finish-studio output {
+	font-variant-numeric: tabular-nums;
+}
+.finish-studio div {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+}
+.finish-studio button {
+	min-height: 44px;
+}

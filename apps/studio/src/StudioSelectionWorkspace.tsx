@@ -1,4 +1,5 @@
 import {ViewportWall} from "./ViewportWall";
+import {MaterialStudio} from "./MaterialStudio";
 import "@ui-sdk/web/input";
 import "@ui-sdk/web/toolbar";
 import { resolveSceneSelection } from "./resolve-scene-selection.js";
@@ -960,6 +961,9 @@ export function StudioSelectionWorkspace(
                   </code>
                 </p>
 
+                <Show when={viewport()?.finishes}>{(api) =>
+                  <Show keyed when={selectedId()}>{id => <MaterialStudio id={id} api={api()} />}</Show>
+                }</Show>
                 <Show when={selectedDevice()}>
                   {(device) => (
                     <p data-testid="workspace-selection-kind">

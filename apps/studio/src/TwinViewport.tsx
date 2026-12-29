@@ -22,6 +22,7 @@ export interface TwinViewportClientPoint {
 export interface TwinViewportHandle {
   wallPoint: BabylonTwinRuntime["wallPoint"];
   wallPreview: BabylonTwinRuntime["wallPreview"];
+  readonly finishes?: BabylonTwinRuntime["finishes"];
   layers(): ReturnType<BabylonTwinRuntime["layers"]>;
   setLayerVisible: BabylonTwinRuntime["setLayerVisible"];
   viewState(): ReturnType<BabylonTwinRuntime["viewState"]>;
@@ -231,6 +232,7 @@ export function TwinViewport(props: TwinViewportProps) {
         props.onReady?.({
           wallPoint: readyRuntime.wallPoint,
           wallPreview: readyRuntime.wallPreview,
+          finishes:readyRuntime.finishes,
           fitHome: () => readyRuntime.fitHome(),
           fit: (canonicalId) => readyRuntime.fit(canonicalId),
           layers: () => readyRuntime.layers(),
