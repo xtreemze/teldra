@@ -118,18 +118,19 @@ test("keyboard numeric entry resizes a wall and shows explicit refusal for inval
   await expect(page.getByTestId("commit-count")).toHaveText("3");
 });
 
-test("walls hosting openings are refused with an explicit message", async ({ page }) => {
+test("refuses an unsupported hosted opening and leaves wall geometry and history unchanged", async ({ page }) => {
   await openStory(page, "connected");
   await wall(page, D).click();
-  await expect(page.getByText(/hosts a door or window opening/).first()).toBeVisible();
+  await expect(page.getByText("This wall hosts openings.", { exact: false })).toBeVisible();
   const length = page.getByLabel("Length (m)", { exact: true });
+  const refusal = page.getByTestId("plan-refusal");
   await length.fill("2");
-  await expect(page.getByTestId("plan-refusal")).toContainText("hosts a door or window opening");
+  await expect(refusal).toContainText("The opening must have one host, one filling");
   await length.press("Enter");
-  await expect(page.getByTestId("plan-refusal")).toContainText("nothing was changed");
+  await expect(refusal).toContainText("The opening must have one host, one filling");
   await expect(length).toHaveValue("3");
   await page.getByRole("button", { name: "Delete wall", exact: true }).click();
-  await expect(page.getByTestId("plan-refusal")).toContainText("hosts a door or window opening");
+  await expect(refusal).toContainText("Remove or rehost the opening before deleting the wall.");
   await expect(page.getByTestId("commit-count")).toHaveText("0");
   await expect(page.getByTestId("plan-history")).toHaveText("0 undo / 0 redo");
   await expect(wall(page, D)).toBeVisible();

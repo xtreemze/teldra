@@ -634,7 +634,7 @@ function planRemove(g: Graph, guid: string) {
   const associations: number[] = [];
   const referrers = g.referrers(wallId);
   if (referrers.some(r => g.type(r) === IFCRELVOIDSELEMENT))
-    fail("hosted-opening", `Wall ${guid} hosts an opening. Remove or rehost the filling before deleting the wall.`);
+    fail("hosted-opening", `Wall ${guid} hosts an opening. Remove or rehost the opening before deleting the wall.`);
   for (const r of referrers) {
     const t = g.type(r);
     if (t === IFCRELASSOCIATESMATERIAL) {
