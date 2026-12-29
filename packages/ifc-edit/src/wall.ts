@@ -9,6 +9,9 @@ import {
 } from "web-ifc";
 import { chain, model, type Line } from "./ifc-session.js";
 import { indexOf, type InverseSnapshot } from "./session-core.js";
+import { inspectHostedOpenings, type HostedWallOpening } from "./hosted-openings.js";
+import { WallEditError, type WallEditErrorCode } from "./wall-errors.js";
+export { WallEditError, type WallEditErrorCode } from "./wall-errors.js";
 
 /**
  * Straight, rectangular IfcWall editing on IFC4 metre models.
@@ -27,19 +30,9 @@ import { indexOf, type InverseSnapshot } from "./session-core.js";
  *
  * Every function is pure with respect to its input bytes: a staged copy is opened,
  * edited and serialised, so a thrown error never mutates the caller's model.
- * Existing IFC GlobalIds are never rewritten.
+ * Existing IFC GlobalIds are never rewritten. Supported hosted door/window assemblies follow the
+ * wall placement. Their local offsets and clearances are verified before any wall is written.
  */
-export type WallEditErrorCode =
-  | "invalid-geometry" | "invalid-global-id" | "invalid-name" | "duplicate-global-id"
-  | "wall-not-found" | "storey-not-found" | "storey-containment-unsupported" | "body-context-missing"
-  | "hosted-opening" | "wall-referenced" | "unsupported-relationship" | "unsupported-connection"
-  | "unsupported-representation" | "unsupported-placement" | "shared-geometry"
-  | "shared-material" | "unsupported-material";
-
-export class WallEditError extends Error {
-  readonly code: WallEditErrorCode;
-  constructor(code: WallEditErrorCode, message: string) { super(message); this.name = "WallEditError"; this.code = code; }
-}
 const fail = (code: WallEditErrorCode, message: string): never => { throw new WallEditError(code, message); };
 
 export type WallEnd = "start" | "end";
@@ -60,6 +53,7 @@ export interface WallChange {
   readonly cause: "requested" | "connected";
   readonly before: WallGeometry | null;
   readonly after: WallGeometry | null;
+  readonly hostedOpenings?: readonly HostedWallOpening[];
 }
 export interface CreateWallInput {
   readonly globalId: string;
@@ -267,22 +261,23 @@ function closure(g: Graph, root: number, skipFields: ReadonlySet<string>): Set<n
 
 const BENIGN = new Set<number>([IFCRELCONTAINEDINSPATIALSTRUCTURE, IFCRELDEFINESBYPROPERTIES, IFCRELASSOCIATESMATERIAL, IFCRELCONNECTSPATHELEMENTS]);
 
-/** Fails closed unless nothing but the wall owns its placement/geometry and no unsupported relation exists. */
-function assertEditable(g: Graph, parts: WallParts): void {
+/** Only the wall may own its geometry. A validated opening placement can depend on the wall placement. */
+function assertEditable(g: Graph, parts: WallParts, openingPlacements: readonly number[] = []): void {
   const wallId = parts.wall.expressID;
   for (const r of g.referrers(wallId)) {
     const t = g.type(r);
-    if (t === IFCRELVOIDSELEMENT) fail("hosted-opening", `Wall ${parts.guid} hosts an opening; openings are not re-hosted yet.`);
+    if (t === IFCRELVOIDSELEMENT && openingPlacements.length) continue;
     if (!BENIGN.has(t)) fail("unsupported-relationship", `Wall ${parts.guid} participates in an unsupported IFC relationship (type ${t}).`);
   }
   const owned = new Set(parts.owned);
   for (const e of parts.owned) {
     if (e === wallId) continue;
-    if (g.referrers(e).some((r) => !owned.has(r)))
+    const external = e === parts.placementId
+      ? g.referrers(e).some(r => r !== wallId && !openingPlacements.includes(r))
+      : g.referrers(e).some(r => !owned.has(r));
+    if (external)
       fail("shared-geometry", `Wall ${parts.guid} placement or representation entity #${e} is shared with another IFC entity.`);
   }
-  // Another placement relative to this wall (e.g. an opening) would silently move with it.
-  if (g.referrers(parts.placementId).some((r) => r !== wallId)) fail("shared-geometry", `Wall ${parts.guid} placement has dependants.`);
 }
 
 // ---------------------------------------------------------------- connectivity
@@ -422,7 +417,12 @@ interface Write { readonly parts: WallParts; readonly after: WallGeometry; reado
 function planUpdate(g: Graph, guid: string, target: WallGeometry): { changes: WallChange[]; writes: Write[] } {
   validateWallGeometry(target, `Wall ${guid}`);
   const parts = parseWall(g, guid);
-  assertEditable(g, parts);
+  const hosted = (wall: WallParts, after: WallGeometry) => {
+    const openings = inspectHostedOpenings(g, wall.wall, wall.placementId, wall.geometry, after);
+    assertEditable(g, wall, openings.map(o => o.placementId));
+    return openings.length ? { hostedOpenings: openings.map(o => o.preview) } : {};
+  };
+  const hostChanges = hosted(parts, target);
   const before = parts.geometry;
   const moved: Record<WallEnd, boolean> = { start: !near(before.start, target.start), end: !near(before.end, target.end) };
   const dimsChanged = !near([before.thickness, before.height, before.elevation], [target.thickness, target.height, target.elevation]);
@@ -458,18 +458,18 @@ function planUpdate(g: Graph, guid: string, target: WallGeometry): { changes: Wa
   }
 
   const writes: Write[] = [{ parts, after: target, material: Math.abs(before.thickness - target.thickness) > THICKNESS_TOL ? planMaterial(g, parts, target.thickness) : { kind: "none" } }];
-  const changes: WallChange[] = [{ globalId: guid, kind: "updated", cause: "requested", before, after: target }];
+  const changes: WallChange[] = [{ globalId: guid, kind: "updated", cause: "requested", before, after: target, ...hostChanges }];
   for (const other of order) {
     const otherGuid = guidOf(g, other);
     const otherParts = parseWall(g, otherGuid);
-    assertEditable(g, otherParts);
     if ((topo.get(other) ?? []).some((e) => !e.supported))
       fail("unsupported-connection", `Connected wall ${otherGuid} has a path/T-junction connection and cannot follow the move.`);
     const o = overrides.get(other)!;
     const after: WallGeometry = { ...otherParts.geometry, start: o.start ?? otherParts.geometry.start, end: o.end ?? otherParts.geometry.end };
     validateWallGeometry(after, `Connected wall ${otherGuid}`);
+    const connectedOpenings = hosted(otherParts, after);
     writes.push({ parts: otherParts, after, material: { kind: "none" } });
-    changes.push({ globalId: otherGuid, kind: "updated", cause: "connected", before: otherParts.geometry, after });
+    changes.push({ globalId: otherGuid, kind: "updated", cause: "connected", before: otherParts.geometry, after, ...connectedOpenings });
   }
   return { changes, writes };
 }
@@ -632,9 +632,11 @@ function planRemove(g: Graph, guid: string) {
   const wallId = parts.wall.expressID;
   let containmentId: number | null = null;
   const associations: number[] = [];
-  for (const r of g.referrers(wallId)) {
+  const referrers = g.referrers(wallId);
+  if (referrers.some(r => g.type(r) === IFCRELVOIDSELEMENT))
+    fail("hosted-opening", `Wall ${guid} hosts an opening. Remove or rehost the filling before deleting the wall.`);
+  for (const r of referrers) {
     const t = g.type(r);
-    if (t === IFCRELVOIDSELEMENT) fail("hosted-opening", `Wall ${guid} hosts an opening; remove or re-host the opening first.`);
     if (t === IFCRELASSOCIATESMATERIAL) {
       // Only dispose this wall's own binding. A layer set may serve other walls.
       const rel = g.line(r);

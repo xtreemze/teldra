@@ -1,4 +1,4 @@
-import {validateIfcWallOperation, type IfcWallAdapter, type IfcWallOperation} from "./ifc-wall-editor.js";
+import {validateIfcWallOperation, type IfcWallAdapter, type IfcWallChange, type IfcWallOperation} from "./ifc-wall-editor.js";
 import { AffectedElementLog } from "./affected-elements.js";
 import { CommandTransactionError, CommandProcessor, type CanonicalCommand, type CommandHistoryStatus, type CommandResolver, type JsonValue } from "./commands.js";
 import { validateFurnitureCatalogItem, type FurnitureCatalogItem } from "@teldra/furniture-catalog";
@@ -8,7 +8,7 @@ export interface FurnitureWorldPose { readonly position: readonly [number, numbe
 export type FurnitureGeometryScale = readonly [number, number, number];
 export interface IfcFurnitureAdapter {
   readonly walls?: IfcWallAdapter;
-  changedWalls?(source: Uint8Array, current: Uint8Array): string[];
+  changedWallSceneElements?(source: Uint8Array, current: Uint8Array): string[];
   read(bytes: Uint8Array, ifcGlobalId: string): FurnitureWorldPose;
   write(bytes: Uint8Array, ifcGlobalId: string, pose: FurnitureWorldPose): Uint8Array;
   /** Optional: only supported per-instance IFC4 mapped geometry. */
@@ -97,10 +97,13 @@ export class IfcFurnitureEditor {
     this.#processor = new CommandProcessor({ bytes: bytes.slice() }, resolve);
   }
   // A single snapshot stream preserves interleaved furniture and wall transactions.
-  editWall(operation: IfcWallOperation): void {
+  editWall(operation: IfcWallOperation, validateProjection?: (changes: readonly IfcWallChange[]) => void): void {
     validateIfcWallOperation(operation);
     if (!this.#adapter.walls) throw new Error("No IFC wall writer available.");
-    const affected = this.#adapter.walls.plan(this.bytes, operation).map(change => change.globalId);
+    const changes = this.#adapter.walls.plan(this.bytes, operation);
+    validateProjection?.(changes);
+    const affected = [...new Set(changes.flatMap(change =>
+      [change.globalId, ...(change.hostedOpenings ?? []).map(opening => opening.fillingGlobalId)]))];
     this.#sequence++;
     this.#explicit(() => this.#processor.execute({id: "wall:" + this.#sequence, commands: [{
       id: "wall-edit:" + this.#sequence, kind: "ifc.wall.edit", authority: "canonical-ifc",

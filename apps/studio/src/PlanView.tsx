@@ -386,7 +386,8 @@ export function PlanView(props: { host: PlanEditingHost; /** Optional reactive r
           <line x1={wall.planStart[0]} y1={wall.planStart[1]} x2={wall.planEnd[0]} y2={wall.planEnd[1]} />
         </g>}</For>
         <For each={current().openings}>{(opening) => <polygon class="teldra-plan-view__opening" points={points(opening.planFootprint)}
-          data-ifc-global-id={opening.ifcGlobalId} data-opening-kind={opening.openingKind} pointer-events="none" />}</For>
+          data-ifc-global-id={opening.ifcGlobalId} data-opening-kind={opening.openingKind}
+          data-filling-ifc-global-id={opening.fillingGlobalId} data-filling-canonical-id={opening.fillingCanonicalId} pointer-events="none" />}</For>
         <For each={current().walls}>{(wall) => <For each={wall.connections}>{(link) => {
           const at = link.end === "start" ? wall.planStart : wall.planEnd;
           return <circle class="teldra-plan-view__joint" r="4" cx={at[0]} cy={at[1]} data-joint={`${wall.ifcGlobalId}:${link.end}`} pointer-events="none" />;

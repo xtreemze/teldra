@@ -1,0 +1,79 @@
+{
+  "coordinateSystem": {
+    "handedness": "right",
+    "unit": "metre",
+    "upAxis": "Z"
+  },
+  "nodes": [
+    {
+      "canonicalId": "wall:hosted-test:a",
+      "ifcGlobalId": "0TeldraWallAAAAAAAAAA1",
+      "kind": "building",
+      "nodeKey": "ifc:0TeldraWallAAAAAAAAAA1:body",
+      "renderPart": "body"
+    },
+    {
+      "canonicalId": "wall:hosted-test:b",
+      "ifcGlobalId": "0TeldraWallBBBBBBBBBB1",
+      "kind": "building",
+      "nodeKey": "ifc:0TeldraWallBBBBBBBBBB1:body",
+      "renderPart": "body"
+    },
+    {
+      "canonicalId": "wall:hosted-test:c",
+      "ifcGlobalId": "0TeldraWallCCCCCCCCCC1",
+      "kind": "building",
+      "nodeKey": "ifc:0TeldraWallCCCCCCCCCC1:body",
+      "renderPart": "body"
+    },
+    {
+      "canonicalId": "wall:hosted-test:d",
+      "ifcGlobalId": "0TeldraWallDDDDDDDDDD1",
+      "kind": "building",
+      "nodeKey": "ifc:0TeldraWallDDDDDDDDDD1:body",
+      "renderPart": "body"
+    },
+    {
+      "canonicalId": "door:hosted-test:a",
+      "ifcGlobalId": "0TeldraDoorA1111111111",
+      "kind": "building",
+      "nodeKey": "ifc:0TeldraDoorA1111111111:body",
+      "renderPart": "body"
+    },
+    {
+      "canonicalId": "window:hosted-test:b",
+      "ifcGlobalId": "0TeldraWindowB11111111",
+      "kind": "building",
+      "nodeKey": "ifc:0TeldraWindowB11111111:body",
+      "renderPart": "body"
+    }
+  ],
+  "scene": {
+    "assetPath": "building.glb",
+    "assetSha256": "ce0989c86ffd9c7b95e79e776e83aed25a3cadee024ea354d3421866c33cae65",
+    "canonicalToScene": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "format": "glb"
+  },
+  "schemaVersion": "0.1.0",
+  "source": {
+    "buildingPath": "building.ifc",
+    "buildingSha256": "181a67ee5000524e8d20b0c40effac3825f88827e062377316d76df342f6e12f"
+  }
+}

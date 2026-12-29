@@ -1,5 +1,5 @@
 import {createEffect, createSignal, For, onCleanup, onMount, Show} from "solid-js";
-import {validateIfcWallGeometry, type IfcWallOperation, type IfcWallGeometry} from "@teldra/application";
+import {validateIfcWallGeometry, type IfcWallOperation, type IfcWallGeometry, type IfcWallChange} from "@teldra/application";
 import type {StudioProjectController} from "./StudioProjectController";
 import type {TwinViewportHandle} from "./TwinViewport";
 import {newIfcGlobalId, explainRefusal} from "./planEditing";
@@ -7,6 +7,32 @@ import "./ViewportWall.css";
 
 type Session = Awaited<ReturnType<StudioProjectController["prepareWalls"]>>;
 type Point = readonly [number, number];
+
+/** The reviewed wall overlay leaves the validated through-cuts clear. All pieces use the wall's local frame. */
+function previewWall(change: IfcWallChange): IfcWallGeometry[] {
+  const shape = change.after ?? change.before;
+  if (!shape) return [];
+  const openings = change.hostedOpenings ?? [];
+  if (!openings.length) return [shape];
+  const dx = shape.end[0] - shape.start[0], dy = shape.end[1] - shape.start[1];
+  const length = Math.hypot(dx, dy);
+  const point = (offset: number): Point => [shape.start[0] + dx * offset / length, shape.start[1] + dy * offset / length];
+  const edges = [...new Set([0, ...openings.flatMap(o => [o.startOffset, o.endOffset]), length])].sort((a, b) => a - b);
+  const pieces: IfcWallGeometry[] = [];
+  for (let i = 1; i < edges.length; i++) {
+    const left = edges[i - 1]!, right = edges[i]!;
+    if (right - left <= 1e-8) continue;
+    const gaps = openings.filter(o => o.startOffset < right && o.endOffset > left).sort((a, b) => a.sill - b.sill);
+    let z = 0;
+    for (const gap of [...gaps, { sill: shape.height, head: shape.height }]) {
+      if (gap.sill - z > 1e-8) {
+        pieces.push({ ...shape, start: point(left), end: point(right), elevation: shape.elevation + z, height: gap.sill - z });
+      }
+      z = gap.head;
+    }
+  }
+  return pieces;
+}
 
 export function ViewportWall(props: {
   controller: StudioProjectController;
@@ -26,7 +52,7 @@ export function ViewportWall(props: {
   const [elevation, setElevation] = createSignal(0);
   const [snap, setSnap] = createSignal(true);
   const [error, setError] = createSignal("");
-  const [review, setReview] = createSignal<{op:IfcWallOperation; shapes:IfcWallGeometry[]}>();
+  const [review, setReview] = createSignal<{op:IfcWallOperation; shapes:IfcWallGeometry[]; walls:number; openings:number}>();
   const guid = props.existing ?? newIfcGlobalId(new Set(props.controller.twin.building.refs.map(r => r.ifcGlobalId)));
   const shape = (): IfcWallGeometry | undefined => {
     const a = start(), b = end();
@@ -59,7 +85,10 @@ export function ViewportWall(props: {
       start:[a[0]-0.05,a[1]] as Point, end:[a[0]+0.05,a[1]] as Point,
       thickness:0.1, height:0.4, elevation:elevation(),
     }]);
-    try { shapes.forEach(w => validateIfcWallGeometry(w)); } catch { return; }
+    // Review shapes are cut from walls already validated by the IFC planner.
+    if (!review()) {
+      try { shapes.forEach(w => validateIfcWallGeometry(w)); } catch { return; }
+    }
     onCleanup(props.viewport.wallPreview(shapes, mode()==="remove"));
   });
   const place = (event:MouseEvent) => {
@@ -92,7 +121,11 @@ export function ViewportWall(props: {
         : props.existing ? {kind:"update",globalId:guid,geometry}
         : {kind:"create",globalId:guid,geometry,storeyGlobalId:storey(),name:"Wall " + guid.slice(-6)};
       const changes = data.preview(op);
-      setReview({op, shapes:changes.map(c => (c.after ?? c.before)!)});
+      if (!changes.length) { setError("Move the wall or change its dimensions before review."); return; }
+      setReview({
+        op, shapes: changes.flatMap(previewWall), walls: changes.length,
+        openings: changes.reduce((total, change) => total + (change.hostedOpenings?.length ?? 0), 0),
+      });
     } catch (e) { fail(e); }
   };
   return <dialog class="wall-tool" ref={dialog} aria-label="3D wall editor"
@@ -101,7 +134,10 @@ export function ViewportWall(props: {
     <section>
       <strong>{props.existing ? "Edit wall" : "New wall"}</strong>
       <Show when={session()} fallback={!error() && "Reading IFC…"}>{data => <>
-        <Show when={!review()} fallback={<p>Review {review()?.shapes.length} affected wall(s). {mode()==="remove" ? "Delete the highlighted wall?" : "Apply to the IFC model?"}</p>}>
+        <Show when={!review()} fallback={<div role="status">
+          <p>Review {review()?.walls} affected wall(s). {mode()==="remove" ? "Delete the highlighted wall?" : "Apply to the IFC model?"}</p>
+          <Show when={review()?.openings}>{count => <p>{count()} hosted {count() === 1 ? "opening will stay with its wall" : "openings will stay with their walls"}.</p>}</Show>
+        </div>}>
           <div>
             <For each={["start","end","move","remove"] as const}>{tool =>
               <Show when={tool !== "remove" || props.existing}>

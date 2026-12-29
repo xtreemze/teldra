@@ -167,7 +167,7 @@ artifacts and verifies archives. The TypeScript path edits canonical IFC bytes o
   so joints stay coincident; connected walls keep their thickness and height. Each
   affected wall is validated, and a neighbour that would collapse rejects the whole
   edit, naming it. `ATPATH`/`NOTDEFINED` (T-junction) walls reject axis moves.
-- Preconditions (explicit error codes): IFC4 metre model; no `IfcRelVoidsElement`
+- Initial writer preconditions (explicit error codes): IFC4 metre model, no `IfcRelVoidsElement`
   (`hosted-opening`); only containment, property-set, material and path-connection
   relationships (`unsupported-relationship`); placement and representation entities
   owned solely by the wall (`shared-geometry`). Removal additionally requires that
@@ -185,3 +185,34 @@ validation, the identity diff and wall volume checks via `teldra_ifc.validation`
 ## Amendment: topology engine boundary (spike #161, ADR 0025)
 
 Topology-sensitive wall edits (mitre regeneration, hosted-opening preservation) may run in IfcOpenShell inside a lazily loaded Pyodide Web Worker. The worker is asynchronous while `IfcWallAdapter` is synchronous, so the engine is called first (`TopologyEngine.edit`) and its bytes are committed through the unchanged `IfcWallEditor` with a prepared adapter; the editor's pre-edit snapshot keeps undo byte-identical. Engine failure yields the TypeScript path or an explicit unsupported state and never partially mutates canonical IFC. `@teldra/ifc-edit` remains the writer for simple edits. See ADR 0025 for evidence, conditions and open items.
+
+## Viewport edits of walls with hosted doors and windows (#121)
+
+**Edit wall** supports moving a straight rectangular wall in plan and changing its
+endpoints or height while its supported doors and windows stay at their existing
+wall-local offsets. The same checks apply to walls moved through endpoint joins.
+Review shows the affected walls, their apertures and the count of hosted fillings.
+
+The supported IFC4 metre subset requires one `IfcRelVoidsElement` for each rectangular
+through-opening and one `IfcRelFillsElement` to an `IfcDoor` or `IfcWindow` on the same
+storey as the wall. The opening and filling each need an aligned rectangular
+`Body/SweptSolid`. The placement chain runs from the wall to the opening to the
+filling. Studio uses the filling's existing twin reference to retain its selection
+identity in the regenerated scene.
+
+A door cut meets the wall base. A window cut leaves at least 10 mm of wall below it.
+Each cut also leaves at least 10 mm at the wall ends, above its head and between
+adjacent cuts. The cut extends past both wall faces and the filling fits its opening
+in width and height. Review rejects unsupported cuts and placements, crossed storeys,
+shared placement dependencies, thickness or elevation changes, and host deletion
+while openings remain.
+
+Apply updates the affected walls as one shared undo step. The IFC void and fill
+relationships, local placements and GlobalIds stay in place as their world geometry
+follows the wall. The live scene and reopen regenerate the wall cuts and fillings
+from canonical IFC. The static 3D copy exporter requires a full IFC scene rebuild
+when the saved project has edited walls.
+
+This slice covers edits to existing hosts. Opening insertion, resizing the aperture
+itself, rehosting, legacy proxy conversion and room or slab regeneration are
+outside this IFC4 subset.

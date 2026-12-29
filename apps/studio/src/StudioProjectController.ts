@@ -1,4 +1,4 @@
-import type {IfcWallOperation} from "@teldra/application";
+import type {IfcWallChange, IfcWallOperation} from "@teldra/application";
 import {
   TwinEditor,
   IfcFurnitureEditor,
@@ -191,8 +191,22 @@ export class StudioProjectController {
     return {
       revision, storeys: adapter.readStoreys(bytes),
       read: (id: string) => walls.read(bytes, id),
-      preview: (op: IfcWallOperation) => walls.plan(bytes, op),
+      preview: (op: IfcWallOperation) => {
+        const changes = walls.plan(bytes, op);
+        this.#validateHostedProjection(changes);
+        return changes;
+      },
     };
+  }
+
+  #validateHostedProjection(changes: readonly IfcWallChange[]) {
+    for (const change of changes) {
+      for (const { fillingGlobalId, fillingKind } of change.hostedOpenings ?? []) {
+        const ref = this.twin.building.refs.find(ref => ref.ifcGlobalId === fillingGlobalId);
+        if (ref?.kind !== fillingKind)
+          throw new Error(`IFC ${fillingKind} ${fillingGlobalId} needs a matching canonical twin reference.`);
+      }
+    }
   }
 
   applyWall(op: IfcWallOperation, revision: number): string | null {
@@ -202,7 +216,7 @@ export class StudioProjectController {
     const id = ref?.id ?? "wall:" + Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
     if (op.kind === "remove" && this.twin.devices.some(d => d.buildingRefId === id))
       throw new Error("Reattach devices before deleting this wall.");
-    this.#ifc.editWall(op);
+    this.#ifc.editWall(op, changes => this.#validateHostedProjection(changes));
     try {
       if (op.kind === "create") this.#editor.addBuildingRef({id, kind:"wall", name:op.name, ifcGlobalId:op.globalId});
       if (op.kind === "remove") this.#editor.removeBuildingRef(id);
@@ -231,7 +245,10 @@ export class StudioProjectController {
     return this.#sync.renders(canonicalId, ref.ifcGlobalId) && !this.#sync.staleGlobalIds.includes(ref.ifcGlobalId);
   }
   /** Canonical IFC revision the model is at, and the revision the viewport actually shows (null: no live scene sync). */
-  get renderedRevision(): number | null { return this.#sync ? this.#sync.reflectedRevision : this.#renderer ? this.#attachedRevision : null; }
+  get renderedRevision(): number | null {
+    if (this.#sync) return this.#sync.reflectedRevision;
+    return this.#renderer && !this.#reconciling ? this.#attachedRevision : null;
+  }
   /** Canonical ids whose shown geometry is obsolete because regeneration failed or is still pending. */
   get staleCanonicalIds(): readonly string[] {
     const stale = new Set(this.#sync?.staleGlobalIds ?? []);
@@ -255,6 +272,7 @@ export class StudioProjectController {
   #syncPromise: Promise<StudioSceneSync | undefined> | undefined;
   #syncError: string | undefined;
   #attachedRevision = 0;
+  #reconciling = false;
   #pendingSync = new Set<Promise<unknown>>();
   #sceneListeners = new Set<() => void>();
   /** Where each regenerated mesh is baked: its IFC pose/scale at generation. Gizmo and live placement deltas are relative to this. */
@@ -270,7 +288,9 @@ export class StudioProjectController {
 
   get sceneSyncStatus(): SceneSyncStatus {
     if (this.#syncError) return { state: "degraded", reason: "failed", message: this.#syncError };
-    return this.#sync?.status ?? { state: "in-sync" };
+    const status = this.#sync?.status;
+    if (this.#reconciling && status?.state !== "degraded") return { state: "syncing" };
+    return status ?? { state: "in-sync" };
   }
   /** Fires after the rendered scene or its status changed. Returns the unsubscribe function. */
   onSceneChange(listener: () => void): () => void { this.#sceneListeners.add(listener); return () => { this.#sceneListeners.delete(listener); }; }
@@ -288,25 +308,40 @@ export class StudioProjectController {
     this.#attachedRevision = this.#revision;
     for (const ref of this.twin.building.refs) this.#knownGlobalIds.set(ref.ifcGlobalId, ref.id);
     const rendered = new Set(renderer.manifest.nodes.flatMap(node => node.ifcGlobalId === undefined ? [] : [node.ifcGlobalId]));
-    const unrendered = this.twin.building.refs.filter(ref => FURNITURE_KINDS.includes(ref.kind) && !rendered.has(ref.ifcGlobalId));
-    const bytes = this.#ifc ? this.#ifc.bytes : context.bytes;
-    if (sameBytes(context.sourceBytes, bytes) && unrendered.length === 0) return; // GLB is exactly what IFC describes
-    const revision = this.#revision;
+    const unrendered = () => this.twin.building.refs
+      .filter(ref => FURNITURE_KINDS.includes(ref.kind) && !rendered.has(ref.ifcGlobalId))
+      .map(ref => ref.ifcGlobalId);
+    if (sameBytes(context.sourceBytes, this.#ifc?.bytes ?? context.bytes) && unrendered().length === 0) {
+      this.#notifyScene();
+      return;
+    }
+    // The loaded GLB still shows the baked source while the IFC adapter and render cache initialize.
+    this.#reconciling = true;
+    this.#notifyScene();
     const run = (async () => {
       const sync = await this.#ensureSync(true);
-      if (!sync) return;
-      const adapter = await context.createAdapter();
+      if (!sync || this.#renderer !== renderer) return;
+      const bytes = this.#ifc!.bytes, revision = this.#revision;
       const changed = !sameBytes(context.sourceBytes, bytes) && this.twin.building.refs.some(ref => ref.kind === "wall")
-        ? adapter.changedWalls?.(context.sourceBytes, bytes) ?? [] : [];
-      if (revision !== this.#revision) return;
-      await sync.reconcile(revision, bytes, unrendered.map(ref => ref.ifcGlobalId), context.sourceBytes, changed);
-    })().catch(error => this.#failSync(error));
-    this.#pendingSync.add(run); void run.finally(() => this.#pendingSync.delete(run));
-    await run; await this.#sync?.idle();
+        ? this.#ifcAdapter!.changedWallSceneElements?.(context.sourceBytes, bytes) ?? [] : [];
+      await sync.reconcile(revision, bytes, unrendered(), context.sourceBytes, changed);
+      await sync.idle();
+    })().catch(error => {
+      if (this.#renderer === renderer) this.#failSync(error);
+    });
+    this.#pendingSync.add(run);
+    try { await run; } finally {
+      this.#pendingSync.delete(run);
+      if (this.#renderer === renderer) {
+        this.#reconciling = false;
+        this.#notifyScene();
+      }
+    }
   }
   detachSceneRenderer(): void {
     this.#sync?.dispose();
     this.#sync = undefined; this.#syncPromise = undefined; this.#syncError = undefined; this.#renderer = undefined;
+    this.#reconciling = false;
     this.#renderBaseline.clear();
   }
   /** Resolves when every scene regeneration requested so far has settled (applied, superseded or degraded). */
