@@ -19,12 +19,23 @@ export type IfcWallGeometry = {
 };
 export interface IfcWallConnection { readonly wallGlobalId: string; readonly end: "start" | "end"; readonly otherEnd: "start" | "end" }
 export interface IfcWallRecord extends IfcWallGeometry { readonly connections: readonly IfcWallConnection[] }
+export interface IfcHostedWallOpening {
+  readonly openingGlobalId: string;
+  readonly fillingGlobalId: string;
+  readonly fillingKind: "door" | "window";
+  /** Aperture bounds in the host wall frame, in metres. */
+  readonly startOffset: number;
+  readonly endOffset: number;
+  readonly sill: number;
+  readonly head: number;
+}
 export interface IfcWallChange {
   readonly globalId: string;
   readonly kind: "created" | "updated" | "removed";
   readonly cause: "requested" | "connected";
   readonly before: IfcWallGeometry | null;
   readonly after: IfcWallGeometry | null;
+  readonly hostedOpenings?: readonly IfcHostedWallOpening[];
 }
 export type IfcWallOperation =
   | { readonly kind: "update"; readonly globalId: string; readonly geometry: IfcWallGeometry }

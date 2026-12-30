@@ -48,7 +48,8 @@ test("Transform toolbar explains unsupported selections with a workaround and ne
  await expect(tools).toBeVisible();
  for(const name of ["Move","Rotate","Scale"])await expect(tools.getByRole("button",{name,exact:true})).toBeDisabled();
  const why=page.getByTestId("transform-unavailable-reason");
- await expect(why).toContainText("not yet supported");
+ await expect(why).toContainText("Edit wall");
+ await expect(page.getByRole("button",{name:"Edit wall",exact:true})).toBeEnabled();
  await expect(why).toContainText("Workaround");
  await expect(page.getByRole("button",{name:"Save project",exact:true})).toBeDisabled();
 });

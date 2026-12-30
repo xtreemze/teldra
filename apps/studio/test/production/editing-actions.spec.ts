@@ -125,16 +125,16 @@ test("a device-bound fixture explains before any click why it cannot be removed"
  await expect(page.getByRole("button",{name:"Save project",exact:true})).toBeDisabled();
 });
 
-test("object categories say what is editable and where unfinished wall editing lives",async({page})=>{
+test("object categories say what is editable and how to access 3D and 2D wall authoring",async({page})=>{
  await openDemo(page);
  await showTray(page);
  const summary=page.getByTestId("object-categories");
  await expect(summary).toContainText("Furniture");
  await expect(summary).toContainText("editable");
- await expect(summary.getByTestId("object-category-wall")).toContainText("read-only");
+ await expect(summary.getByTestId("object-category-wall")).toContainText("editable when IFC dependencies allow");
  await summary.getByRole("button",{name:"Go to wall drafting",exact:true}).click();
  await expect(page.getByRole("button",{name:"Wall draft (2D)",exact:true})).toHaveAttribute("aria-pressed","true");
- await expect(summary).toContainText("#119");
+ await expect(summary).toContainText("New wall for 3D authoring");
 });
 
 test("compact layout offers Add object and explains unsupported selections without the floating toolbar",async({page})=>{

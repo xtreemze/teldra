@@ -146,7 +146,7 @@ export class StudioSceneSync {
    * Reopen: make the rendered scene equal to canonical IFC without trusting the baked GLB. `wanted` are GlobalIds that
    * should be rendered but are not (saved copies); every rendered GlobalId the IFC no longer contains is removed.
    */
-  reconcile(revision: number, bytes: Uint8Array, wanted: Iterable<string>, sourceBytes?: Uint8Array): Promise<SceneRegenerationResult> {
+  reconcile(revision: number, bytes: Uint8Array, wanted: Iterable<string>, sourceBytes?: Uint8Array, changed: readonly string[] = []): Promise<SceneRegenerationResult> {
     const rendered = this.renderedGlobalIds();
     const exists = this.#options.cache.existingGlobalIds(bytes, revision, [...rendered, ...wanted]);
     let stale = [...rendered].filter((id) => !exists.has(id));
@@ -157,7 +157,7 @@ export class StudioSceneSync {
       stale = stale.filter((id) => before.has(id));
     }
     const missing = [...wanted].filter((id) => exists.has(id) && !rendered.has(id));
-    return this.request(revision, bytes, [...stale, ...missing]);
+    return this.request(revision, bytes, [...new Set([...stale, ...missing, ...changed])]);
   }
   dispose(): void {
     if (this.#disposed) return;

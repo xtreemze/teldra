@@ -1,5 +1,5 @@
 import {
-  IFCARBITRARYCLOSEDPROFILEDEF, IFCAXIS2PLACEMENT2D, IFCBUILDINGSTOREY, IFCCARTESIANPOINT, IFCCARTESIANPOINTLIST2D, IFCDOOR,
+  IFCARBITRARYCLOSEDPROFILEDEF, IFCAXIS2PLACEMENT2D, IFCBUILDINGSTOREY, IFCCARTESIANPOINT, IFCCARTESIANPOINTLIST2D, IFCDIRECTION, IFCDOOR,
   IFCEXTRUDEDAREASOLID, IFCINDEXEDPOLYCURVE, IFCOPENINGELEMENT, IFCPOLYLINE, IFCRECTANGLEPROFILEDEF, IFCRELAGGREGATES,
   IFCRELCONTAINEDINSPATIALSTRUCTURE, IFCRELFILLSELEMENT, IFCRELVOIDSELEMENT, IFCSHAPEREPRESENTATION, IFCSPACE, IFCWINDOW,
   type IfcAPI,
@@ -66,9 +66,18 @@ function footprintOf(g: WallGraph, element: Line): { ring: PlanPoint[] } | { rea
     const solidId = refId(body?.Items?.[0]);
     if (solidId === null || g.type(solidId) !== IFCEXTRUDEDAREASOLID) return { reason: "no Body/SweptSolid extrusion" };
     const solid = g.line(solidId);
-    const position = g.line(refId(solid.Position)!);
-    if (position.Axis || position.RefDirection) return { reason: "rotated extrusion frame" };
-    const origin = g.line(refId(position.Location)!).Coordinates.map((v: any) => v.value) as number[];
+    const directionIs = (handle: unknown, components: readonly number[]) => {
+      if (!handle) return true;
+      const e = refId(handle);
+      if (e === null || g.type(e) !== IFCDIRECTION) return false;
+      const values = (g.line(e).DirectionRatios as { value: number }[]).map(v => v.value);
+      const n = Math.hypot(...values);
+      return n > EPS && values.length === components.length && values.every((v, i) => Math.abs(v / n - components[i]!) <= 1e-8);
+    };
+    const position = solid.Position ? g.line(refId(solid.Position)!) : null;
+    if (position && (!directionIs(position.Axis, [0, 0, 1]) || !directionIs(position.RefDirection, [1, 0, 0])))
+      return { reason: "rotated extrusion frame" };
+    const origin = position ? g.line(refId(position.Location)!).Coordinates.map((v: any) => v.value) as number[] : [0, 0, 0];
     const local = ringOfProfile(g, refId(solid.SweptArea)!);
     if (!local) return { reason: "unsupported footprint profile" };
     const c = Math.cos(pose.yawRadians), s = Math.sin(pose.yawRadians);
@@ -139,8 +148,24 @@ export function readPlanSource(api: IfcAPI, bytes: Uint8Array): PlanSource {
       if (!("ring" in fp)) { if (fp.reason !== "no placement" && fp.reason !== "no representation") unreadable.push({ globalId, kind: "opening", reason: fp.reason }); continue; }
       const filler = fillers.get(openingId);
       const fillerType = filler === undefined ? null : g.type(filler);
-      openings.push({ globalId, hostWallGlobalId: host, kind: fillerType === IFCDOOR ? "door" : fillerType === IFCWINDOW ? "window" : "opening", footprint: fp.ring });
+      const kind = fillerType === IFCDOOR ? "door" : fillerType === IFCWINDOW ? "window" : "opening";
+      const fillingGlobalId = filler !== undefined && kind !== "opening" ? g.line(filler).GlobalId?.value as string | undefined : undefined;
+      openings.push({ globalId, hostWallGlobalId: host, kind, footprint: fp.ring, ...(fillingGlobalId ? { fillingGlobalId } : {}) });
     }
     return { unit: "metre", storeys, walls, spaces, openings, unreadable };
   });
+}
+
+/** IFC products to regenerate against a baked scene when reopening a wall edit. Voids themselves are not meshes. */
+export function changedWallSceneElements(api: IfcAPI, source: Uint8Array, current: Uint8Array): string[] {
+  const prior = new Map(readPlanSource(api, source).walls.map(w => [w.globalId, JSON.stringify(w)]));
+  const plan = readPlanSource(api, current);
+  const changed = new Set(plan.walls.filter(w => prior.get(w.globalId) !== JSON.stringify(w)).map(w => w.globalId));
+  const result = new Set(changed);
+  const currentWalls = new Set(plan.walls.map(w => w.globalId));
+  for (const id of prior.keys()) if (!currentWalls.has(id)) result.add(id);
+  for (const { fillingGlobalId, hostWallGlobalId } of plan.openings) {
+    if (fillingGlobalId && changed.has(hostWallGlobalId)) result.add(fillingGlobalId);
+  }
+  return [...result];
 }

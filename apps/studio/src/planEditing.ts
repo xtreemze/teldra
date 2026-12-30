@@ -122,7 +122,6 @@ export type EditOutcome =
   | { readonly ok: false; readonly code: string; readonly message: string };
 
 const REFUSALS: Record<string, string> = {
-  "hosted-opening": "Refused: this wall (or a wall joined to it) hosts a door or window opening. Moving, resizing or deleting it would orphan the opening, so nothing was changed.",
   "wall-referenced": "Refused: other IFC elements still reference this wall, so nothing was changed.",
   "unsupported-relationship": "Refused: this wall takes part in an IFC relationship Teldra cannot rewrite safely yet (for example a path connection when deleting). Nothing was changed.",
   "shared-material": "Refused: this wall shares its material layer set with other walls. Nothing was changed.",

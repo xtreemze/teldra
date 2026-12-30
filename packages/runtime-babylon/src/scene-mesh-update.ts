@@ -24,6 +24,8 @@ export interface SceneMeshUpdateContext {
   /** Merged batch mesh -> batch. Without it a batched part cannot be patched (full rebuild required). */
   readonly batchesByMesh?: Map<AbstractMesh, MeshBatch>;
   readonly sourceHiddenMeshes: Set<AbstractMesh>;
+  /** Durable material behind a temporary viewport finish. */
+  readonly sourceMaterial?: (mesh: AbstractMesh) => AbstractMesh["material"];
 }
 
 const REGENERATED_MATERIAL_PREFIX = "teldra-regenerated:";
@@ -48,6 +50,7 @@ export class SceneMeshUpdateUnsupportedError extends Error {
 export function applySceneMeshUpdate(ctx: SceneMeshUpdateContext, update: SceneMeshUpdate): SceneMeshApplyResult {
   const staged: Mesh[] = [];
   let fallbackMaterial: StandardMaterial | undefined;
+  const sourceMaterial = ctx.sourceMaterial ?? (mesh => mesh.material);
   try {
     const dropped = new Map<string, AbstractMesh>(); // nodeKey -> old mesh
     const oldByGlobalId = new Map<string, AbstractMesh[]>();
@@ -82,7 +85,7 @@ export function applySceneMeshUpdate(ctx: SceneMeshUpdateContext, update: SceneM
       for (const [key, identity] of ctx.manifestByNodeKey) {
         if (identity.ifcGlobalId !== globalId || dropped.has(key)) continue;
         const mesh = ctx.meshByNodeKey.get(key);
-        if (mesh?.material && (!best || mesh.getTotalIndices() > best.getTotalIndices())) best = mesh;
+        if (mesh && sourceMaterial(mesh) && (!best || mesh.getTotalIndices() > best.getTotalIndices())) best = mesh;
       }
       return best;
     };
@@ -111,7 +114,7 @@ export function applySceneMeshUpdate(ctx: SceneMeshUpdateContext, update: SceneM
         data.applyToMesh(mesh);
         mesh.isPickable = true;
         if (source) {
-          mesh.material = source.material;
+          mesh.material = sourceMaterial(source);
           if (source instanceof Mesh) mesh.sideOrientation = source.sideOrientation;
           mesh.receiveShadows = source.receiveShadows;
           mesh.layerMask = source.layerMask;
@@ -152,7 +155,8 @@ export function applySceneMeshUpdate(ctx: SceneMeshUpdateContext, update: SceneM
     }
     const orphanCandidates = new Set<NonNullable<AbstractMesh["material"]>>();
     for (const [key, mesh] of dropped) {
-      if (mesh.material?.name.startsWith(REGENERATED_MATERIAL_PREFIX)) orphanCandidates.add(mesh.material);
+      const material = sourceMaterial(mesh);
+      if (material?.name.startsWith(REGENERATED_MATERIAL_PREFIX)) orphanCandidates.add(material);
       const identity = ctx.identityByMesh.get(mesh);
       ctx.layers.remove(mesh);
       ctx.manifestByNodeKey.delete(key);
@@ -166,7 +170,7 @@ export function applySceneMeshUpdate(ctx: SceneMeshUpdateContext, update: SceneM
       mesh.dispose(false, false);
     }
     // Neutral materials made for regenerated elements are ours to free once nothing renders with them.
-    for (const material of orphanCandidates) if (!ctx.scene.meshes.some((m) => m.material === material)) material.dispose(false, false);
+    for (const material of orphanCandidates) if (!ctx.scene.meshes.some((mesh) => sourceMaterial(mesh) === material)) material.dispose(false, false);
     for (const { mesh, part, hidden } of created) {
       const identity: TwinRenderIdentity = { nodeKey: part.node.nodeKey, canonicalId: part.node.canonicalId,
         ...(part.node.ifcGlobalId === undefined ? {} : { ifcGlobalId: part.node.ifcGlobalId }) };

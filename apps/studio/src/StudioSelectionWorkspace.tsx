@@ -1,3 +1,4 @@
+import {ViewportWall} from "./ViewportWall";
 import {MaterialStudio} from "./MaterialStudio";
 import "@ui-sdk/web/input";
 import "@ui-sdk/web/toolbar";
@@ -64,6 +65,12 @@ export function StudioSelectionWorkspace(
   const toggleTray = (name: Tray) => setTray(current => current === name ? null : name);
   const closeTray = (name: Tray) => setTray(current => current === name ? null : current);
   const [search, setSearch] = createSignal("");
+  const [wallTool, setWallTool] = createSignal<{existing:string|null}>();
+  const openWall = (existing:string|null) => { setTray(null); setWallTool({existing}); };
+  const wallButton = () => <Show when={props.controller.editableScene}>
+    <button type="button" disabled={!viewport() || editingFurniture() || lifecycleBusy() || saving()}
+      onClick={() => openWall(null)}><StudioIcon name="wall" /> New wall</button>
+  </Show>;
   const [wallDraftOpen, setWallDraftOpen] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
   const [rebaking, setRebaking] = createSignal(false);
@@ -357,6 +364,7 @@ export function StudioSelectionWorkspace(
       reason: "This project is read-only: it has no editable IFC building scene, so nothing can be moved, added or removed.",
       workaround: "Open a .teldra project that includes its IFC building (for example the demo), or import the building again.",
     };
+    if (ref?.kind === "wall" && props.controller.editableScene) return { reason: "Walls use endpoint and dimension controls.", workaround: "Choose Edit wall in Details or Inspector." };
     if (selectedDevice()) return {
       reason: "Devices are not IFC furniture, so the 3D transform gizmo does not apply to them.",
       workaround: "Set the exact position and heading in Device placement in the Inspector, then Apply.",
@@ -657,6 +665,15 @@ export function StudioSelectionWorkspace(
 
   return (
     <div ref={workspaceRoot} class="teldra-studio-selection-workspace">
+      <Show when={wallTool()}>{tool => <ViewportWall controller={props.controller} viewport={viewport()!}
+        existing={tool().existing} close={() => setWallTool(undefined)}
+        committed={id => {
+          setWallTool(undefined);
+          selectCanonicalId(id);
+          setTray(null);
+          setTransformMessage("Wall change applied. Save the project to keep it.");
+          tactile("applied");
+        }} />}</Show>
       <div class="teldra-studio-selection-workspace__mobile-header" role="group" aria-label="Mobile Studio navigation">
         <button type="button" data-testid="mobile-scene-trigger" aria-expanded={sceneOpen()} aria-controls="teldra-scene-panel"
           disabled={editingFurniture()} title={editingFurniture() ? "Apply or cancel the active transform first" : "Browse the scene"}
@@ -721,6 +738,7 @@ export function StudioSelectionWorkspace(
         <Show when={editingFurniture()}><span class="teldra-studio-selection-workspace__hint">Apply or cancel the placement before saving or changing history.</span></Show>
         <Show when={actionError()}><p role="alert">{actionError()}</p></Show>
       </div>
+      <div class="wall-tool-launch">{wallButton()}</div>
       <div class="teldra-studio-selection-workspace__transform"><TransformToolbar
           selectionLabel={selectedCanonicalId() ? selectedDevice()?.name ?? selectedBuildingRef()?.name ?? selectedBuildingRef()?.kind ?? "Selected object" : undefined}
           unavailable={transformUnavailable()} activeMode={editingFurniture() ? editMode() : null} ready={Boolean(viewport())}
@@ -761,9 +779,12 @@ export function StudioSelectionWorkspace(
             </strong>
           </Show>
           <Show when={mobileEditable()} fallback={
-            <button type="button" onClick={() => { setWallDraftOpen(true); setTray("scene"); }}>
-              <StudioIcon name="wall" /> Wall draft
-            </button>
+            <>
+              {wallButton()}
+              <Show when={props.controller.editableScene && selectedBuildingRef()?.kind === "wall"}>
+                <button type="button" onClick={() => openWall(selectedBuildingRef()!.ifcGlobalId)}><StudioIcon name="wall" /> Edit wall</button>
+              </Show>
+            </>
           }>
             <TransformActions />
           </Show>
@@ -782,6 +803,7 @@ export function StudioSelectionWorkspace(
       <Show when={mobileContextOpen() && selectedCanonicalId()}>
         <div class="teldra-studio-selection-workspace__mobile-context" role="group" aria-label="Selected object actions">
           <strong>{selectedDevice()?.name ?? selectedBuildingRef()?.name ?? "Selected object"}</strong>
+          {wallButton()}
           <button type="button" onClick={() => setTray("inspector")}>Details</button>
           <Show when={transformUnavailable()}>{info =>
             <p class="teldra-studio-selection-workspace__mobile-reason" role="status" data-testid="mobile-transform-unavailable-reason">
@@ -890,9 +912,9 @@ export function StudioSelectionWorkspace(
           <section class="teldra-studio-selection-workspace__categories" aria-label="Object categories" data-testid="object-categories">
             <For each={objectCategories()}>{category =>
               <p data-testid={`object-category-${category.kind}`}>
-                <strong>{category.label}</strong> {category.count} · {category.editable && props.controller.editableScene ? "editable (move, rotate, duplicate, delete)" : "read-only"}
+                <strong>{category.label}</strong> {category.count} · {category.kind === "wall" && props.controller.editableScene ? "editable when IFC dependencies allow" : category.editable && props.controller.editableScene ? "editable (move, rotate, duplicate, delete)" : "read-only"}
                 <Show when={category.kind === "wall"}>
-                  {" "}Wall create, edit and remove are tracked in #119, #120 and #121. <button type="button" onClick={() => { setWallDraftOpen(true); setTray("scene"); }}
+                  {" "}Use New wall for 3D authoring. <button type="button" onClick={() => { setWallDraftOpen(true); setTray("scene"); }}
                     title="Open an isolated parametric wall draft; does not modify any IFC wall">Go to wall drafting</button>
                 </Show>
               </p>}
@@ -962,10 +984,12 @@ export function StudioSelectionWorkspace(
                 <Show when={selectedBuildingRef()?.kind === "wall" && selectedBuildingRef()}>{(wall) =>
                   <section class="teldra-studio-selection-workspace__wall-context" aria-label="IFC wall authoring context">
                     <h3>Wall — IFC authoring</h3>
-                    <p>Selected {wall().name ?? "wall"} (<code>{wall().ifcGlobalId}</code>) is IFC-backed. The browser cannot yet author hosted openings or reconcile its native 21D scene geometry.</p>
+                    <p>Selected {wall().name ?? "wall"} (<code>{wall().ifcGlobalId}</code>) is IFC-backed. Hosted openings and unsupported dependencies can prevent edits.</p>
                     <button type="button" onClick={() => { setWallDraftOpen(true); setTray("scene"); }}
                       title="Open an isolated parametric wall draft; does not modify the selected IFC wall">Open wall drafting tool</button>
-                    <button type="button" disabled title="Requires a verified IFC writer, dependency updates and lossless scene regeneration">Edit selected IFC wall (not yet supported)</button>
+                    <Show when={props.controller.editableScene}>
+                      <button type="button" disabled={!viewport() || lifecycleBusy() || saving()} onClick={() => openWall(wall().ifcGlobalId)}>Edit wall</button>
+                    </Show>
                   </section>
                 }</Show>
                 <Show when={selectedBuildingRef()}>{(ref) => <dl class="teldra-studio-selection-workspace__details">

@@ -1,3 +1,4 @@
+import {validateIfcWallOperation, type IfcWallAdapter, type IfcWallChange, type IfcWallOperation} from "./ifc-wall-editor.js";
 import { AffectedElementLog } from "./affected-elements.js";
 import { CommandTransactionError, CommandProcessor, type CanonicalCommand, type CommandHistoryStatus, type CommandResolver, type JsonValue } from "./commands.js";
 import { validateFurnitureCatalogItem, type FurnitureCatalogItem } from "@teldra/furniture-catalog";
@@ -6,6 +7,8 @@ import type { FurnitureSourceDimensions } from "./furniture-dimensions.js";
 export interface FurnitureWorldPose { readonly position: readonly [number, number, number]; readonly yawRadians: number }
 export type FurnitureGeometryScale = readonly [number, number, number];
 export interface IfcFurnitureAdapter {
+  readonly walls?: IfcWallAdapter;
+  changedWallSceneElements?(source: Uint8Array, current: Uint8Array): string[];
   read(bytes: Uint8Array, ifcGlobalId: string): FurnitureWorldPose;
   write(bytes: Uint8Array, ifcGlobalId: string, pose: FurnitureWorldPose): Uint8Array;
   /** Optional: only supported per-instance IFC4 mapped geometry. */
@@ -53,7 +56,8 @@ type InsertCommand = CanonicalCommand<"ifc.furniture.insert", { readonly request
 type RestoreCommand = CanonicalCommand<"ifc.restore", { readonly snapshot: string }>;
 type DuplicateCommand = CanonicalCommand<"ifc.furniture.duplicate", { readonly ifcGlobalId: string; readonly newIfcGlobalId: string; readonly offset: readonly [number, number, number]; readonly name: string | null }>;
 type RemoveCommand = CanonicalCommand<"ifc.furniture.remove", { readonly ifcGlobalId: string }>;
-type IfcCommand = InsertCommand | DuplicateCommand | RemoveCommand | PoseCommand | ScaleCommand | TransformCommand | RestoreCommand;
+type WallCommand = CanonicalCommand<"ifc.wall.edit", {readonly operation: JsonValue}>;
+type IfcCommand = WallCommand | InsertCommand | DuplicateCommand | RemoveCommand | PoseCommand | ScaleCommand | TransformCommand | RestoreCommand;
 interface IfcState { readonly bytes: Uint8Array }
 
 /** Canonical IFC mutations pass through an injected IFC-aware adapter and command history. */
@@ -69,7 +73,9 @@ export class IfcFurnitureEditor {
     const resolve: CommandResolver<IfcState, IfcCommand> = () => (state, command) => {
       const key = `snapshot:${command.id}`;
       snapshots.set(key, state.bytes.slice());
-      const next = command.kind === "ifc.furniture.insert"
+      const next = command.kind === "ifc.wall.edit"
+        ? adapter.walls?.apply(state.bytes.slice(), command.payload.operation as unknown as IfcWallOperation)
+        : command.kind === "ifc.furniture.insert"
         ? adapter.insert?.(state.bytes.slice(), command.payload.request as unknown as FurnitureInsertRequest)
         : command.kind === "ifc.furniture.duplicate"
         ? adapter.duplicate?.(state.bytes.slice(), command.payload.ifcGlobalId, command.payload.newIfcGlobalId,
@@ -89,6 +95,21 @@ export class IfcFurnitureEditor {
       return { state: { bytes: next.slice() }, inverse: { id: `inverse:${command.id}`, kind: "ifc.restore", authority: "canonical-ifc", payload: { snapshot: key } } };
     };
     this.#processor = new CommandProcessor({ bytes: bytes.slice() }, resolve);
+  }
+  // A single snapshot stream preserves interleaved furniture and wall transactions.
+  editWall(operation: IfcWallOperation, validateProjection?: (changes: readonly IfcWallChange[]) => void): void {
+    validateIfcWallOperation(operation);
+    if (!this.#adapter.walls) throw new Error("No IFC wall writer available.");
+    const changes = this.#adapter.walls.plan(this.bytes, operation);
+    validateProjection?.(changes);
+    const affected = [...new Set(changes.flatMap(change =>
+      [change.globalId, ...(change.hostedOpenings ?? []).map(opening => opening.fillingGlobalId)]))];
+    this.#sequence++;
+    this.#explicit(() => this.#processor.execute({id: "wall:" + this.#sequence, commands: [{
+      id: "wall-edit:" + this.#sequence, kind: "ifc.wall.edit", authority: "canonical-ifc",
+      payload: {operation: operation as unknown as JsonValue},
+    }]}));
+    this.#affected.recordApply(affected);
   }
   get bytes(): Uint8Array { return this.#processor.state.bytes.slice(); }
   get history(): CommandHistoryStatus { return this.#processor.history; }

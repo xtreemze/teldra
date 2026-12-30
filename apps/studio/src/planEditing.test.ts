@@ -92,7 +92,7 @@ describe("plan edits on the shared IfcWallEditor (connected-walls)", () => {
     expect(wallD.hostsOpenings).toBe(true);
     for (const outcome of [tryPreview(editor, updateOp(D, moveEndpoint(wallD, "end", [3, 6]))), tryApply(editor, { kind: "remove", globalId: D })]) {
       expect(outcome.ok).toBe(false);
-      if (!outcome.ok) { expect(outcome.code).toBe("hosted-opening"); expect(outcome.message).toMatch(/hosts a door or window opening/); }
+      if (!outcome.ok) { expect(outcome.code).toBe("hosted-opening"); expect(outcome.message).toMatch(/hosts an opening/); }
     }
     expect([...editor.bytes]).toEqual([...connected]);
     expect(editor.history).toMatchObject({ revision: 0, canUndo: false });

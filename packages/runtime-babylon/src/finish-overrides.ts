@@ -90,6 +90,12 @@ export function finishOverrides(
 		...finishTools,
 		apply,
 		reset,
+		sourceMaterial(id: string | undefined, mesh: AbstractMesh): AbstractMesh["material"] {
+			const draft = id === undefined ? undefined : drafts.get(id);
+			if (draft && mesh.material === draft.material && draft.original.has(mesh))
+				return draft.original.get(mesh) ?? null;
+			return mesh.material;
+		},
 		read(id: string): FinishData | null {
 			const d = drafts.get(id);
 			if (d) return structuredClone(d.value);

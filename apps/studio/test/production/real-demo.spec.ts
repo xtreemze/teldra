@@ -55,7 +55,7 @@ test("real Sweet Home 3D demo opens automatically with ready maps and viewport p
  await page.getByText("Appearance",{exact:true}).click();
  // Exercise real pointer delivery and picking in the full-size home. The
  // imported geometry is irregular, so sample the visible central scene.
- await page.getByRole("button",{name:"Scene",exact:true}).click();
+ await expect(page.getByRole("button",{name:"Scene",exact:true})).toHaveAttribute("aria-expanded","false");
  let picked: string | null = null;
  for (const y of [.35,.45,.55,.65,.75]) {
   for (const x of [.35,.45,.55,.65,.75]) {

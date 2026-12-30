@@ -287,7 +287,12 @@ describe("reopen: the render set is derived from canonical IFC and the twin, not
     });
     // The twin of the saved project no longer holds the deleted chair; the GLB still carries its mesh.
     (controller.twin as TwinProject).building.refs.splice((controller.twin as TwinProject).building.refs.findIndex(r => r.id === "chair"), 1);
-    await controller.attachSceneRenderer(renderer);
+    const attaching = controller.attachSceneRenderer(renderer);
+    expect(controller.sceneSyncStatus.state).toBe("syncing");
+    expect(controller.renderedRevision).toBeNull();
+    await attaching;
+    expect(controller.sceneSyncStatus.state).toBe("in-sync");
+    expect(controller.renderedRevision).toBe(controller.revision);
     expect(viewport.rendered.has(chairGuid)).toBe(false);
     expect(viewport.rendered.has(copyGuid)).toBe(true);
     expect(viewport.rendered.has(lampGuid)).toBe(true);
