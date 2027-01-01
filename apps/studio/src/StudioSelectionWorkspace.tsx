@@ -33,6 +33,7 @@ import "./StudioSelectionWorkspace.css";
 import "./TransformToolbar.css";
 
 export interface StudioSelectionWorkspaceProps {
+  readonly opening?: import("./BrowserTeldraProject").BrowserStudioProject["opening"];
   readonly controller: StudioProjectController;
   readonly saveMode?: "direct" | "download" | undefined;
   readonly manifest: unknown;
@@ -173,7 +174,12 @@ export function StudioSelectionWorkspace(
     return query === "" || parts.some((part) => part?.toLocaleLowerCase().includes(query));
   };
   const devices = () => { selectionVersion(); return props.controller.twin.devices.filter((device) => matches(device.name, device.id)); };
-  const buildingRefs = () => { selectionVersion(); return props.controller.twin.building.refs.filter((ref) => matches(ref.name, ref.kind, ref.id, ref.ifcGlobalId)); };
+  const buildingRefs = createMemo(() => {
+    selectionVersion();
+    return props.controller.twin.building.refs.filter(ref => matches(ref.name, ref.kind, ref.id, ref.ifcGlobalId));
+  });
+  const [visibleCount, setVisibleCount] = createSignal(64);
+  const visibleRefs = createMemo(() => sceneOpen() ? buildingRefs().slice(0, visibleCount()) : []);
   const objectCategories = () => {
     selectionVersion();
     const counts = new Map<string, number>();
@@ -884,7 +890,22 @@ export function StudioSelectionWorkspace(
             </div>
           </Show>
           <p class="teldra-studio-selection-workspace__hint">Select an item here or in the scene.</p>
-          <label class="teldra-studio-selection-workspace__search">Search scene<ui-input style={{display: "contents"}}><input type="search" placeholder="Name, type, or ID" value={search()} onInput={(event) => setSearch(event.currentTarget.value)} /></ui-input></label>
+                  <Show when={props.opening}>{door => {
+                    const [error,setError]=createSignal("");
+                    return <form onSubmit={event=>{
+                      event.preventDefault();
+                      const value=new FormData(event.currentTarget).get("offset");
+                      try { door().propose(Number(value)); }
+                      catch(e){setError(String(e));}
+                    }}>
+                      <label>{door().source.id} · offset (cm)
+                        <input required name="offset" type="number" step="1" min={-door().source.limit} max={door().source.limit} value={door().source.offset}/>
+                      </label>
+                      <button type="submit">Review door in Studio</button>
+                      <span role="alert">{error()}</span>
+                    </form>;
+                  }}</Show>
+          <label class="teldra-studio-selection-workspace__search">Search scene<ui-input style={{display: "contents"}}><input type="search" placeholder="Name, type, or ID" value={search()} onInput={(event) => {setVisibleCount(64); setSearch(event.currentTarget.value);}} /></ui-input></label>
           <h3>Devices <span class="teldra-studio-selection-workspace__count">{devices().length}</span></h3>
           <ul class="teldra-studio-selection-workspace__device-list" aria-label="Devices">
             <For each={devices()}>
@@ -922,8 +943,11 @@ export function StudioSelectionWorkspace(
           </section>
           <h3>Building <span class="teldra-studio-selection-workspace__count">{buildingRefs().length}</span></h3>
           <ul class="teldra-studio-selection-workspace__device-list" aria-label="Building objects">
-            <For each={buildingRefs()}>{(ref) => <li><button type="button" aria-pressed={selectedCanonicalId() === ref.id} onClick={() => selectCanonicalId(ref.id)} onContextMenu={(event) => {if (!compact()) return;event.preventDefault();selectCanonicalId(ref.id);openMobileContext();}}><span>{ref.name ?? ref.kind}</span><small>{ref.kind}</small></button></li>}</For>
+            <For each={visibleRefs()}>{(ref) => <li><button type="button" aria-pressed={selectedCanonicalId() === ref.id} onClick={() => selectCanonicalId(ref.id)} onContextMenu={(event) => {if (!compact()) return;event.preventDefault();selectCanonicalId(ref.id);openMobileContext();}}><span>{ref.name ?? ref.kind}</span><small>{ref.kind}</small></button></li>}</For>
           </ul>
+          <Show when={buildingRefs().length > visibleCount()}>
+            <button type="button" onClick={() => setVisibleCount(n => n + 64)}>Show more objects ({visibleCount()} of {buildingRefs().length})</button>
+          </Show>
           <Show when={buildingRefs().length === 0}><p class="teldra-studio-selection-workspace__hint">No matching building items.</p></Show>
         </section>
 

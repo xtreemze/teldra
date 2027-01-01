@@ -202,6 +202,7 @@ export function TwinViewport(props: TwinViewportProps) {
         const depth = params.get("depth");
         const depthMode = depth === "standard" || depth === "reverse" ? depth : "auto";
         const created = await createBabylonTwinRuntime(canvas, props.manifest, {
+          antialias: params.get("embed") !== "weeklane",
           batchOpaqueParts: props.batchOpaqueParts ?? true,
           forceWebGL: params.get("renderer") === "webgl",
           depthMode,

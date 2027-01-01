@@ -283,6 +283,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
                 >
                   {(scene) => (
                     <StudioSelectionWorkspace
+                      opening={ready().opening}
                       controller={ready().controller}
                       saveMode={ready().saveMode}
                       externalVersion={siteVersion}

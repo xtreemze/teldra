@@ -84,6 +84,7 @@ export interface BrowserStudioScene {
 }
 
 export interface BrowserStudioProject {
+  readonly opening?: {source: import("./HostedOpening").Opening; propose(next: number): void};
   readonly saveMode?: "direct" | "download";
   readonly fileName: string;
   readonly projectKey: string;

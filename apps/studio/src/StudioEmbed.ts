@@ -1,3 +1,4 @@
+import {openingProposal,validOpening,type Opening} from "./HostedOpening";
 import { MemoryBrowserRecoveryStore, openBrowserTeldraProject, type BrowserStudioProject } from "./BrowserTeldraProject";
 import { createDownloadProjectHandle } from "./PortableProject";
 
@@ -14,7 +15,7 @@ export async function embeddedProject(signal?: AbortSignal): Promise<BrowserStud
   const origin = document.referrer && new URL(document.referrer).origin;
   if (parent === window || !trustedStudio(origin, import.meta.env.DEV))
     throw new Error("Open this workspace from Weeklane Studio.");
-  const { bytes, port } = await new Promise<{ bytes: Uint8Array; port: MessagePort }>((resolve, reject) => {
+  const { bytes, port, opening } = await new Promise<{ bytes: Uint8Array; port: MessagePort; opening?: Opening }>((resolve, reject) => {
     const stop = () => {
       window.removeEventListener("message", receive);
       signal?.removeEventListener("abort", cancel);
@@ -27,14 +28,16 @@ export async function embeddedProject(signal?: AbortSignal): Promise<BrowserStud
       const port = event.ports[0], bytes = event.data.bytes;
       if (!port || !(bytes instanceof Uint8Array) || bytes.length > 64 * 1024 * 1024) return;
       stop();
-      resolve({ port, bytes });
+      resolve({ port, bytes, ...(validOpening(event.data.opening) ? {opening:event.data.opening} : {}) });
     }
     signal?.addEventListener("abort", cancel, { once: true });
     window.addEventListener("message", receive);
     parent.postMessage({ type: "teldra.ready.v1" }, origin);
   });
+  let savedCopy = false;
   const handle = createDownloadProjectHandle("Weeklane.teldra", bytes, saved => {
     if (saved.byteLength > 64 * 1024 * 1024) throw new Error("Saved project exceeds the 64 MB embed limit.");
+    savedCopy=true;
     port.postMessage({ type: "saved", bytes: saved }, [saved.buffer]);
   });
   try {
@@ -43,7 +46,11 @@ export async function embeddedProject(signal?: AbortSignal): Promise<BrowserStud
       if (event.data === "close?") port.postMessage({ type: "closing", dirty: project.controller.dirty });
     };
     port.postMessage({ type: "opened" });
-    return { ...project, async close() { port.close(); await project.close(); } };
+    const propose=(next:number)=>{
+      if(!opening || project.controller.dirty || savedCopy) throw Error("Return your other changes first, then reopen the door.");
+      port.postMessage(openingProposal(opening,next));
+    };
+    return { ...project, ...(opening ? {opening:{source:opening,propose}} : {}), async close() { port.close(); await project.close(); } };
   } catch (error) {
     port.postMessage({ type: "failed" });
     port.close();
