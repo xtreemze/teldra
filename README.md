@@ -92,3 +92,9 @@ See [the editing contract and measured limitations](docs/architecture/0021-brows
 ## Installable Studio
 
 Teldra Studio can be installed as a progressive web app on supported desktop and mobile browsers. It caches the application shell, renderer code and IFC/WASM editing support for offline operation with locally available projects. Large example homes are downloaded and cached on demand where storage permits. See [PWA implementation, platform support and limitations](docs/architecture/0022-studio-pwa.md).
+
+### Embedded Weeklane workspace
+
+Weeklane Floor plans opens Studio with `?embed=weeklane`. The workspace accepts one native project from a trusted parent and returns saved copies over a dedicated message port. This mode skips the home demo, keeps recovery in memory and leaves the standalone picker outside the channel. The parent reviews supported changes and offers the complete archive for download.
+
+For local integration, install workspace dependencies and run `pnpm exec vp dev --host 127.0.0.1 --port 5194` from `apps/studio`. Open a loopback Weeklane development server and choose Models → Building → Floor plans → Open in Teldra. Only development builds accept loopback parents.

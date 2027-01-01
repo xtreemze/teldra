@@ -17,6 +17,7 @@ import type { TwinViewportHandle } from "./TwinViewport";
 import "./BrowserProjectStudio.css";
 
 export interface BrowserProjectStudioProps {
+  readonly embedded?: boolean;
   readonly autoOpenDemo?: boolean;
   readonly downloadProgress?: string;
   /** Two-phase picker: resolves once the user has chosen (rejects on cancel); the returned opener loads it. */
@@ -181,7 +182,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
           <p>Explore your building and manage its connected devices in one place.</p>
         </div>
         <div class="teldra-browser-studio__masthead-actions">
-        <PwaControls hasUnsavedChanges={() => project()?.controller.dirty ?? false} />
+        <Show when={!props.embedded}><PwaControls hasUnsavedChanges={() => project()?.controller.dirty ?? false} /></Show>
         <Show when={project()?.importDiagnostics} keyed>
           {(events) => <ImportDiagnostics events={events} />}
         </Show>
@@ -191,7 +192,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
             <StudioIcon name="site" /><span>Site</span>
           </button>
         </Show>
-        <button class="teldra-browser-studio__open"
+        <Show when={!props.embedded}><button class="teldra-browser-studio__open"
           classList={{"teldra-browser-studio__open--project": project() !== null}}
           type="button"
           onClick={() => void open()}
@@ -201,7 +202,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
         >
           <StudioIcon name="open" class="teldra-browser-studio__open-icon" />
           <span class="teldra-browser-studio__open-label">{opening() ? "Opening…" : project() === null ? "Open .teldra" : "Open another"}</span>
-        </button>
+        </button></Show>
         </div>
       </header>
 
@@ -228,7 +229,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
               <p class="teldra-browser-studio__eyebrow">GET STARTED</p>
               <h2>Open a project</h2>
               <p>Choose a local <code>.teldra</code> file to explore its 3D scene and edit devices. Changes are saved back to your project.</p>
-              <Show when={props.openDemoProject}>
+              <Show when={props.openDemoProject && !props.embedded}>
                 <button type="button" class="teldra-browser-studio__secondary" onClick={() => void open(true)} disabled={opening()}>Try demo</button>
               </Show>
               <Show when={!supported()}><p class="teldra-browser-studio__hint">Opening local files is unavailable in this browser.</p></Show>
@@ -254,7 +255,7 @@ export function BrowserProjectStudio(props: BrowserProjectStudioProps) {
                 <div class="teldra-browser-studio__file" ref={reserveStripSpace}>
                   <span>Project</span>
                   <strong data-testid="browser-project-file">{ready().fileName}</strong>
-                  <Show when={ready().saveMode === "download"}><span class="teldra-browser-studio__save-mode">Save downloads a copy</span></Show>
+                  <Show when={ready().saveMode === "download"}><span class="teldra-browser-studio__save-mode">{props.embedded ? "Save returns a copy to Weeklane" : "Save downloads a copy"}</span></Show>
                   <label class="teldra-browser-studio__agent-read">
                     <input type="checkbox" checked={agentReadEnabled()}
                       disabled={!supportsWebMcp()}

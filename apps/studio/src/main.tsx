@@ -9,6 +9,7 @@ if (root === null) {
 }
 
 const parameters = new URLSearchParams(location.search);
+const embedded = parameters.get("embed") === "weeklane";
 const sample = parameters.get("demo") === "sample";
 const launchedFromFileAssociation = parameters.get("launch") === "file";
 const [launchedFile, setLaunchedFile] = createSignal<FileSystemFileHandle | null>(null);
@@ -18,7 +19,8 @@ type LaunchQueueHost = Window & { launchQueue?: { setConsumer: (callback: (param
   if (handle) setLaunchedFile(handle);
 });
 const [downloadProgress, setDownloadProgress] = createSignal("");
-render(() => <BrowserProjectStudio chooseProject={choosePortableProject}
+render(() => embedded ? <BrowserProjectStudio embedded autoOpenDemo fileAccessSupported={false}
+  openDemoProject={async signal => (await import("./StudioEmbed")).embeddedProject(signal)} /> : <BrowserProjectStudio chooseProject={choosePortableProject}
   autoOpenDemo={!sample && !launchedFromFileAssociation} downloadProgress={downloadProgress()}
   launchedFile={launchedFile()} onLaunchHandled={() => setLaunchedFile(null)}
   openDemoProject={signal => openDemoProject(`${import.meta.env.BASE_URL}${sample ? "demo.teldra" : "21D.teldra"}`, {
