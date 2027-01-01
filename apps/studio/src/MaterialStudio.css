@@ -36,3 +36,27 @@
 .finish-studio button {
 	min-height: 44px;
 }
+.finish-studio .surface-host,
+.finish-studio .surfaceGraph {
+	display: block;
+	min-width: 0;
+	width: 100%;
+}
+.finish-stop {
+	position: fixed;
+	bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+	right: 12px;
+	z-index: 200;
+	min-height: 44px;
+	padding: 8px 14px;
+	background: #a2d9bf;
+	color: #172131;
+	border: 1px solid #172131;
+	border-radius: 8px;
+}
+@media (max-width: 48rem),
+	(max-width: 64rem) and (max-height: 32rem) and (pointer: coarse) {
+	#teldra-object-panel:has(.surface-host.painting) {
+		display: none;
+	}
+}

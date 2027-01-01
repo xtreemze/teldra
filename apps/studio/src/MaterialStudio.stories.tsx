@@ -18,3 +18,13 @@ const meta = {
 } satisfies Meta<typeof FinishStory>;
 export default meta;
 export const Compact: StoryObj<typeof meta> = {};
+export const SurfaceGraph: StoryObj<typeof meta> = {
+	play: async ({ canvasElement }) => {
+		canvasElement
+			.querySelector<HTMLElement>(".finish-studio > summary")!
+			.click();
+		canvasElement
+			.querySelector<HTMLElement>(".surfaceGraph > summary")!
+			.click();
+	},
+};

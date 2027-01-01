@@ -24,3 +24,17 @@ pnpm --filter @teldra/studio storybook:test
 ```
 
 Stories are development specifications. Playwright runs against the built Storybook in Chromium and axe verifies accessibility for representative interactive states.
+
+### Painting a selected object
+
+In Inspector → Material Studio → Surface graph, connect patterns with blend
+nodes. Paint the tile, either lighting preview or choose Paint on object and
+draw in the viewport. The brush projects through neighbouring objects onto
+the selection. UVs shared across faces repeat the same paint. Meshes without
+UVs get a temporary projection along their two widest axes. Close the graph
+to return to camera controls. Restore source removes the temporary finish.
+
+Use Save graph to take the editable 32 × 32 colour tile to Weeklane Studio.
+The graph is separate from IFC, the project archive and MaterialX/USD finish
+exports. The surface-graph and surface-panel sources mirror Weeklane’s
+portable editor modules. Only the shader adapter and viewport hooks vary.

@@ -1,4 +1,6 @@
-import { createSignal, For, onCleanup } from "solid-js";
+import { Portal } from "solid-js/web";
+import { surfacePanel } from "./surface-panel";
+import { onMount, createEffect, createSignal, For, onCleanup } from "solid-js";
 import type { finishOverrides } from "@teldra/runtime-babylon";
 import "./MaterialStudio.css";
 
@@ -13,7 +15,8 @@ export function MaterialStudio(props: {
 		| "decode"
 		| "readFinish"
 		| "writeFinish"
-	>;
+	> &
+		Partial<Pick<ReturnType<typeof finishOverrides>, "graph" | "brush">>;
 }) {
 	const api = props.api;
 	const blank = () => ({
@@ -26,12 +29,46 @@ export function MaterialStudio(props: {
 	type Finish = ReturnType<typeof api.readFinish>;
 	const [draft, setDraft] = createSignal<Finish>(api.read(props.id) ?? blank());
 	const [status, setStatus] = createSignal("");
+	const [painting, setPainting] = createSignal(false);
 	let alive = true;
+	let host!: HTMLDivElement;
+	let panel: ReturnType<typeof surfacePanel> | undefined;
+	onMount(() => {
+		panel = surfacePanel(host, {
+			label: "Apply texture to object",
+			source: api.graph?.(props.id),
+			finish: draft,
+			apply: (tile, recipe) => {
+				const next: Finish = { ...draft(), base: [1, 1, 1] };
+				api.apply(props.id, next, tile, recipe);
+				setDraft(next);
+				setStatus(
+					"Texture applied to the selected object. Save graph to keep the surface.",
+				);
+			},
+			attach: api.brush
+				? (paint) => {
+						const detach = api.brush!(props.id, paint);
+						setPainting(true);
+						return () => {
+							detach();
+							setPainting(false);
+						};
+					}
+				: undefined,
+		});
+	});
+	createEffect(() => {
+		draft();
+		panel?.compare();
+	});
 	onCleanup(() => {
 		alive = false;
+		panel?.release();
 	});
 	function apply(next: Finish | null) {
 		try {
+			if (!next) panel?.release();
 			api.apply(props.id, next);
 			setDraft(next ?? api.read(props.id) ?? blank());
 			setStatus(next ? "Viewport finish applied" : "Source restored");
@@ -105,9 +142,17 @@ export function MaterialStudio(props: {
 		);
 	}
 	return (
-		<details class="finish-studio">
+		<details
+			class="finish-studio"
+			onToggle={(e) => {
+				if (!e.currentTarget.open) panel?.release();
+			}}
+		>
 			<summary>Material Studio</summary>
-			<p>Viewport only. Export the finish to keep it. IFC stays unchanged.</p>
+			<p>
+				Viewport only. Save graphs separately from finish files. The brush
+				projects through other objects onto the selection. IFC stays unchanged.
+			</p>
 			<label>
 				Preset
 				<select
@@ -147,6 +192,22 @@ export function MaterialStudio(props: {
 					</For>
 				</select>
 			</label>
+			<div
+				ref={host}
+				class="surface-host"
+				classList={{ painting: painting() }}
+			/>
+			{painting() && (
+				<Portal>
+					<button
+						type="button"
+						class="finish-stop"
+						onClick={() => panel?.release()}
+					>
+						Finish painting
+					</button>
+				</Portal>
+			)}
 			{color("base")}
 			{slider("roughness", "Roughness")}
 			{slider("metallic", "Metallic")}

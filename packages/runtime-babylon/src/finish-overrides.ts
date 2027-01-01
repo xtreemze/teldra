@@ -1,3 +1,6 @@
+import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { paintSurface, planarUV } from "./surface-brush.js";
 import { readFinish, writeFinish } from "./exchange.js";
 import { preset, encode, decode } from "./principled.js";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -19,6 +22,9 @@ export function finishOverrides(
 			material: PBRMaterial;
 			original: Map<AbstractMesh, AbstractMesh["material"]>;
 			value: FinishData;
+			texture?: RawTexture;
+			recipe?: string;
+			cleanups: (() => void)[];
 		}
 	>();
 	function reset(id: string) {
@@ -27,10 +33,19 @@ export function finishOverrides(
 		for (const [mesh, source] of d.original)
 			if (!mesh.isDisposed() && mesh.material === d.material)
 				mesh.material = source;
+		d.texture?.dispose();
+		for (const release of d.cleanups) release();
 		d.material.dispose(false, false);
 		drafts.delete(id);
 	}
-	function apply(id: string, value: FinishData | null) {
+	function apply(
+		id: string,
+		value: FinishData | null,
+		tile?: Uint8Array,
+		recipe?: string,
+	) {
+		if (tile && tile.length !== 4096)
+			throw Error("Expected a 32 × 32 RGBA tile");
 		if (!value) {
 			reset(id);
 			return;
@@ -55,10 +70,12 @@ export function finishOverrides(
 		)
 			throw Error("Invalid finish");
 		let d = drafts.get(id);
+		const projections = tile && !d?.texture ? meshes.map(planarUV) : [];
 		if (!d) {
 			const material = new PBRMaterial("Studio finish", scene);
 			d = {
 				material,
+				cleanups: [],
 				original: new Map(meshes.map((m) => [m, m.material])),
 				value,
 			};
@@ -66,6 +83,24 @@ export function finishOverrides(
 			for (const mesh of meshes) mesh.material = material;
 		}
 		const m = d.material;
+		if (tile) {
+			if (!d.texture) {
+				d.texture = RawTexture.CreateRGBATexture(
+					tile,
+					32,
+					32,
+					scene,
+					false,
+					false,
+					Texture.NEAREST_SAMPLINGMODE,
+				);
+				d.texture.gammaSpace = true;
+				for (const install of projections)
+					if (install) d.cleanups.push(install());
+				m.albedoTexture = d.texture;
+			} else d.texture.update(tile);
+			if (recipe) d.recipe = recipe;
+		}
 		m.albedoColor = new Color3(...value.base);
 		m.metallic = value.metallic;
 		m.roughness = value.roughness;
@@ -88,9 +123,17 @@ export function finishOverrides(
 	}
 	return {
 		...finishTools,
+		graph: (id: string) => drafts.get(id)?.recipe,
+		brush: (
+			id: string,
+			paint: (u: number, v: number, begin: boolean) => void,
+		) => paintSurface(scene, () => parts.get(id) ?? [], paint),
 		apply,
 		reset,
-		sourceMaterial(id: string | undefined, mesh: AbstractMesh): AbstractMesh["material"] {
+		sourceMaterial(
+			id: string | undefined,
+			mesh: AbstractMesh,
+		): AbstractMesh["material"] {
 			const draft = id === undefined ? undefined : drafts.get(id);
 			if (draft && mesh.material === draft.material && draft.original.has(mesh))
 				return draft.original.get(mesh) ?? null;
