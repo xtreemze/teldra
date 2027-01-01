@@ -89,7 +89,7 @@ export function ViewportControls(props: {
   onMount(() => {
     const unsubscribe = props.runtime.onViewChanged(setView);
     const keydown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
       const key = event.key.toLowerCase();
       const arrows: Record<string, [number, number]> = {
         arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, 1], arrowdown: [0, -1],
@@ -109,8 +109,12 @@ export function ViewportControls(props: {
       else if (key === "1" || event.code === "Numpad1") orient("-z");
       else if (key === "3" || event.code === "Numpad3") orient("+x");
       else if (key === "7" || event.code === "Numpad7") orient("+y");
-      else if (key === "5" || event.code === "Numpad5") props.runtime.setProjection(view()?.projection === "orthographic" ? "perspective" : "orthographic");
-      else if (event.code === "NumpadDecimal") fit(Boolean(props.selectedId));
+      else if (key === "5" || event.code === "Numpad5") {
+        if (!event.repeat) {
+          const projection = props.runtime.viewState()?.projection;
+          props.runtime.setProjection(projection === "orthographic" ? "perspective" : "orthographic");
+        }
+      } else if (event.code === "NumpadDecimal") fit(Boolean(props.selectedId));
       else return;
       event.preventDefault();
     };
